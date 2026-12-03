@@ -21,7 +21,7 @@ import {
   type QueryDocumentSnapshot,
   type Unsubscribe,
 } from "firebase/firestore";
-import { ADMIN_EMAIL } from "@/lib/admin";
+import { isAdminEmail } from "@/lib/admin";
 import { getDb, getFirebaseAuth } from "@/lib/firebase/config";
 import { compressPhoto, hashFile } from "@/lib/photo";
 import { BIN_LIST, isBinCategory } from "@/lib/data/bins";
@@ -522,7 +522,7 @@ export async function setUserDisabled(
   const snap = await getDoc(userRef);
   if (!snap.exists()) throw new Error("Profil pengguna tidak ditemukan.");
   const profile = mapUser(uid, snap.data());
-  if (profile.email.toLowerCase() === ADMIN_EMAIL) {
+  if (isAdminEmail(profile.email)) {
     throw new Error("Akun admin tidak dapat dinonaktifkan.");
   }
 
@@ -546,7 +546,7 @@ export async function deleteUserAccount(uid: string): Promise<void> {
   const userSnap = await getDoc(userRef);
   if (!userSnap.exists()) throw new Error("Profil pengguna tidak ditemukan.");
   const profile = mapUser(uid, userSnap.data());
-  if (profile.email.toLowerCase() === ADMIN_EMAIL) {
+  if (isAdminEmail(profile.email)) {
     throw new Error("Akun admin tidak dapat dihapus.");
   }
 

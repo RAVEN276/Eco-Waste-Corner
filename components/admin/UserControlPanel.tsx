@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { AlertIcon, CheckIcon, ClockIcon } from "@/components/ui/Icons";
 import { InlineNotice } from "@/components/ui/States";
 import { formatDuration } from "@/hooks/useCooldown";
-import { ADMIN_EMAIL } from "@/lib/admin";
+import { isAdminEmail } from "@/lib/admin";
 import type { PenaltyCooldownUpdate } from "@/lib/firebase/firestore";
 import { getPenaltyDeadline } from "@/lib/scoring";
 import type { UserProfile } from "@/lib/types";
@@ -61,7 +61,7 @@ export function UserControlPanel({
   const remainingMs =
     penaltyDeadline !== null && now !== null ? Math.max(0, penaltyDeadline - now) : 0;
   const hasActiveCooldown = remainingMs > 0;
-  const isSelfAdmin = user.email.toLowerCase() === ADMIN_EMAIL;
+  const isSelfAdmin = isAdminEmail(user.email);
 
   const parsedPoints = Number.parseInt(pointAmount, 10);
   const validPoints = Number.isFinite(parsedPoints) && parsedPoints > 0;
@@ -371,7 +371,7 @@ export function UserControlPanel({
 
         {isSelfAdmin ? (
           <p className="text-sm text-muted">
-            Akun admin utama tidak dapat dinonaktifkan atau dihapus dari panel ini.
+            Akun admin tidak dapat dinonaktifkan atau dihapus dari panel ini.
           </p>
         ) : (
           <>

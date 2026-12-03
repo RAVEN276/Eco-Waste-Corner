@@ -22,13 +22,15 @@ service cloud.firestore {
       return isUpjStudent() && request.auth.uid == uid;
     }
 
-    // The single admin account. It reviews scans and may read every user's scans, photos and
-    // profile. The Google provider is required, so an email and password account that happens to
-    // use the same address does not qualify. Keep the address in step with ADMIN_EMAIL in lib/admin.ts.
+    // Akun admin (samakan dengan ADMIN_EMAILS di lib/admin.ts). Wajib login Google terverifikasi.
+    function isAdminEmail(email) {
+      return email.lower() in ['lintararyadwi@gmail.com', 'nadiawancen124@gmail.com'];
+    }
+
     function isAdmin() {
       return signedIn()
         && request.auth.token.email_verified == true
-        && request.auth.token.get('email', '').lower() == 'lintararyadwi@gmail.com'
+        && isAdminEmail(request.auth.token.get('email', ''))
         && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
@@ -203,7 +205,7 @@ service cloud.firestore {
       ) || isAdminUserUpdate();
 
       allow delete: if isAdmin()
-        && resource.data.get('email', '').lower() != 'lintararyadwi@gmail.com';
+        && !isAdminEmail(resource.data.get('email', ''));
     }
 
     // One document per exchange. The amounts must match the change that the same

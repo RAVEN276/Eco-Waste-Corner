@@ -234,8 +234,8 @@ Admin mengakses `/admin` langsung melalui URL (tanpa tautan di navigasi umum). H
 
 Keputusan disimpan di field `review` (`status`: `approved` atau `rejected`, `note` wajib saat menolak maksimal 500 karakter, `reviewedBy`, `reviewedAt`).
 
-- **Keamanan berbasis Firestore Rules**: `isAdmin()` di `firestore.rules` mewajibkan login Google terverifikasi dengan alamat email admin (`lintararyadwi@gmail.com`). Penjaga di sisi React hanya mengatur tampilan.
-- **Mengganti akun admin**: Ubah alamat email pada `ADMIN_EMAIL` di `lib/admin.ts` dan fungsi `isAdmin()` di `firestore.rules`, lalu jalankan `firebase deploy --only firestore:rules`.
+- **Keamanan berbasis Firestore Rules**: `isAdmin()` di `firestore.rules` mewajibkan login Google terverifikasi dengan alamat email admin (`lintararyadwi@gmail.com` atau `nadiawancen124@gmail.com`). Penjaga di sisi React hanya mengatur tampilan.
+- **Mengubah akun admin**: Ubah daftar email pada `ADMIN_EMAILS` di `lib/admin.ts` dan fungsi `isAdminEmail()` di `firestore.rules`, lalu jalankan `firebase deploy --only firestore:rules`.
 
 </details>
 
