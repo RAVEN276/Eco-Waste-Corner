@@ -4,10 +4,10 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { ReviewBadge } from "@/components/admin/ReviewBadge";
 import { ReviewForm } from "@/components/admin/ReviewForm";
 import {
-  STATUS_LABEL,
   binLabel,
   penaltyText,
   reviewState,
+  statusLabel,
   userName,
   type ScanFacts,
 } from "@/components/admin/adminLabels";
@@ -312,7 +312,7 @@ export function ScanDetail({
                 ) : null}
               </Fact>
               <Fact label="Status tahap 1">
-                {STATUS_LABEL[scan.status]}
+                {statusLabel(scan)}
                 {penalty ? <span className="mt-0.5 block font-normal text-brick-ink">{penalty}</span> : null}
               </Fact>
             </dl>

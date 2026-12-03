@@ -40,8 +40,18 @@ const STAGE1_VIEW: Record<ScanStatus, { label: string; className: string }> = {
   penalized: { label: "Cek otomatis: Penalti", className: "bg-brick-soft text-brick-ink" },
 };
 
+function stage1View(scan: ScanRecord): { label: string; className: string } {
+  if (scan.status === "unverified" && (scan.photoUrl !== "" || scan.photoHash !== "")) {
+    return {
+      label: scan.pointsEarned === 0 ? "Cek otomatis: Kuis 0 poin" : "Cek otomatis: Belum lolos",
+      className: "bg-kertas-soft text-ink",
+    };
+  }
+  return STAGE1_VIEW[scan.status] ?? STAGE1_VIEW.unverified;
+}
+
 function Stage1Badge({ scan }: { scan: ScanRecord }) {
-  const view = STAGE1_VIEW[scan.status] ?? STAGE1_VIEW.unverified;
+  const view = stage1View(scan);
   return (
     <span
       className={cn(

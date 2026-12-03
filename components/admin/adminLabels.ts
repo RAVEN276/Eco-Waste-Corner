@@ -9,6 +9,14 @@ export const STATUS_LABEL: Record<ScanStatus, string> = {
   penalized: "Penalti",
 };
 
+/** Keterangan status tahap 1 yang akurat membedakan scan tanpa foto dari scan berfoto namun kuis 0 poin. */
+export function statusLabel(scan: Pick<ScanRecord, "status" | "photoUrl" | "photoHash" | "pointsEarned">): string {
+  if (scan.status === "unverified" && (scan.photoUrl !== "" || scan.photoHash !== "")) {
+    return scan.pointsEarned === 0 ? "Ada foto, kuis 0 poin" : "Belum lolos pemeriksaan otomatis";
+  }
+  return STATUS_LABEL[scan.status];
+}
+
 export function penaltyText(scan: ScanRecord): string | null {
   return scan.penaltyReason ? PENALTY_LABEL[scan.penaltyReason] : null;
 }

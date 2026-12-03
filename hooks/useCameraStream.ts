@@ -23,7 +23,12 @@ export function useCameraStream(videoRef: RefObject<HTMLVideoElement | null>): C
 
     navigator.mediaDevices
       .getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 30 },
+        },
         audio: false,
       })
       .then(async (opened) => {
@@ -32,6 +37,16 @@ export function useCameraStream(videoRef: RefObject<HTMLVideoElement | null>): C
           return;
         }
         stream = opened;
+        // Aktifkan autofokus kontinu di perangkat yang mendukung agar QR cepat tajam.
+        const track = opened.getVideoTracks()[0];
+        const capabilities = track?.getCapabilities?.() as { focusMode?: string[] } | undefined;
+        if (capabilities?.focusMode?.includes("continuous")) {
+          void track
+            .applyConstraints({
+              advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+            })
+            .catch(() => {});
+        }
         if (!video) return;
         video.srcObject = opened;
         await video.play();

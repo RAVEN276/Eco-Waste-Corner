@@ -48,7 +48,7 @@ export function CameraPanel({ videoRef, status, onRetry, className, videoStyle, 
         aria-label="Pratinjau kamera"
         style={videoStyle}
         className={cn(
-          "absolute inset-0 size-full object-cover transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          "absolute inset-0 size-full object-cover transition-transform duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           status !== "live" && "invisible",
         )}
       />

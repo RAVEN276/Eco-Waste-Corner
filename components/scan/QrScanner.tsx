@@ -4,10 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { CameraPanel } from "@/components/scan/CameraPanel";
 import { useCameraStream } from "@/hooks/useCameraStream";
 
-const SCAN_INTERVAL_MS = 140;
-const MAX_DECODE_WIDTH = 640;
-const FOCUS_DURATION_MS = 360;
+const NATIVE_SCAN_INTERVAL_MS = 50;
+const JSQR_SCAN_INTERVAL_MS = 65;
+const MAX_ROI_SIZE = 420;
+const MAX_FULL_WIDTH = 520;
+const ROI_RATIO = 0.72;
+const FOCUS_DURATION_MS = 220;
 const IDLE_RETICLE_RATIO = 0.64;
+const INVALID_NOTICE_THROTTLE_MS = 1000;
 
 // Ponsel: setinggi layar (3:4) dan menempel ke tepi plat. Desktop: selebar kolom (4:3).
 const FRAME =
@@ -36,15 +40,67 @@ interface QrFocus {
   reticleScale: number;
 }
 
+interface NativeDetectedCode {
+  rawValue?: string;
+  cornerPoints?: QrCorner[];
+  boundingBox?: { x: number; y: number; width: number; height: number };
+}
+
+interface NativeBarcodeDetector {
+  detect(source: HTMLVideoElement): Promise<NativeDetectedCode[]>;
+}
+
+interface NativeBarcodeDetectorConstructor {
+  new (options: { formats: string[] }): NativeBarcodeDetector;
+  getSupportedFormats?: () => Promise<string[]>;
+}
+
+type JsQrModule = typeof import("jsqr");
+
+let jsQrPromise: Promise<JsQrModule> | null = null;
+function loadJsQr(): Promise<JsQrModule> {
+  if (!jsQrPromise) jsQrPromise = import("jsqr");
+  return jsQrPromise;
+}
+
+async function createNativeDetector(): Promise<NativeBarcodeDetector | null> {
+  if (typeof window === "undefined") return null;
+  const Detector = (window as unknown as { BarcodeDetector?: NativeBarcodeDetectorConstructor }).BarcodeDetector;
+  if (!Detector) return null;
+  try {
+    if (typeof Detector.getSupportedFormats === "function") {
+      const formats = await Detector.getSupportedFormats();
+      if (!formats.includes("qr_code")) return null;
+    }
+    return new Detector({ formats: ["qr_code"] });
+  } catch {
+    return null;
+  }
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Memetakan koordinat QR dari canvas ke ruang pratinjau `<video object-cover>` untuk animasi zoom. */
+function cornersFromNative(hit: NativeDetectedCode): QrCorner[] {
+  if (hit.cornerPoints && hit.cornerPoints.length >= 4) {
+    return hit.cornerPoints.slice(0, 4);
+  }
+  const box = hit.boundingBox;
+  if (box) {
+    return [
+      { x: box.x, y: box.y },
+      { x: box.x + box.width, y: box.y },
+      { x: box.x + box.width, y: box.y + box.height },
+      { x: box.x, y: box.y + box.height },
+    ];
+  }
+  return [];
+}
+
+/** Memetakan koordinat QR (ruang piksel video) ke pratinjau `<video object-cover>` untuk animasi zoom. */
 function computeQrFocus(
-  location: QrLocation,
-  canvasWidth: number,
-  canvasHeight: number,
+  cornersInVideo: QrCorner[],
   videoWidth: number,
   videoHeight: number,
   boxWidth: number,
@@ -56,15 +112,16 @@ function computeQrFocus(
   const offsetX = (boxWidth - renderedW) / 2;
   const offsetY = (boxHeight - renderedH) / 2;
 
-  const corners = [
-    location.topLeftCorner,
-    location.topRightCorner,
-    location.bottomRightCorner,
-    location.bottomLeftCorner,
-  ].map((corner) => ({
-    x: offsetX + (corner.x / canvasWidth) * renderedW,
-    y: offsetY + (corner.y / canvasHeight) * renderedH,
-  }));
+  const corners =
+    cornersInVideo.length >= 4
+      ? cornersInVideo.map((corner) => ({
+          x: offsetX + (corner.x / videoWidth) * renderedW,
+          y: offsetY + (corner.y / videoHeight) * renderedH,
+        }))
+      : [
+          { x: boxWidth * 0.3, y: boxHeight * 0.3 },
+          { x: boxWidth * 0.7, y: boxHeight * 0.7 },
+        ];
 
   const xs = corners.map((c) => c.x);
   const ys = corners.map((c) => c.y);
@@ -101,7 +158,7 @@ interface QrScannerProps {
   onRetry: () => void;
 }
 
-/** jsQR baru diunduh saat pemindai dibuka, dan gambar dikecilkan dulu supaya ringan di ponsel lama. */
+/** Memakai BarcodeDetector bawaan browser bila tersedia, dan jatuh ke jsQR dengan crop tengah saat fallback. */
 export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -114,6 +171,11 @@ export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
     onDetectRef.current = onDetect;
     validateRef.current = validateText;
   });
+
+  // Pra-muat jsQR sembari kamera dinyalakan agar siap instan bila BarcodeDetector tidak didukung.
+  useEffect(() => {
+    void loadJsQr();
+  }, []);
 
   // Banner dan penanda langkah di atas bisa mendorong kamera ke bawah layar, jadi geser sampai terlihat penuh.
   useEffect(() => {
@@ -131,38 +193,42 @@ export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
 
     let stopped = false;
     let locked = false;
+    let busy = false;
     let frame = 0;
     let detectTimer = 0;
     let lastRun = 0;
-    let decode:
-      | ((data: Uint8ClampedArray, width: number, height: number) => { data: string; location: QrLocation } | null)
-      | null = null;
+    let lastVideoTime = -1;
+    let tickCount = 0;
+    let lastInvalidText = "";
+    let lastInvalidAt = 0;
+
+    let nativeDetector: NativeBarcodeDetector | null = null;
+    let jsQrDecode: JsQrModule["default"] | null = null;
+
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d", { willReadFrequently: true });
 
-    import("jsqr").then((module) => {
-      decode = (data, width, height) => module.default(data, width, height, { inversionAttempts: "dontInvert" });
+    void createNativeDetector().then((detector) => {
+      if (stopped) return;
+      if (detector) {
+        nativeDetector = detector;
+        return;
+      }
+      void loadJsQr().then((mod) => {
+        if (!stopped) jsQrDecode = mod.default;
+      });
     });
 
-    const tick = (now: number) => {
+    const handleDetected = (text: string, cornersInVideo: QrCorner[], video: HTMLVideoElement) => {
       if (stopped || locked) return;
-      frame = requestAnimationFrame(tick);
-      const video = videoRef.current;
-      if (now - lastRun < SCAN_INTERVAL_MS || !decode || !context || !video) return;
-      if (video.readyState < 2 || video.videoWidth === 0) return;
-      lastRun = now;
-
-      const scale = Math.min(1, MAX_DECODE_WIDTH / video.videoWidth);
-      canvas.width = Math.round(video.videoWidth * scale);
-      canvas.height = Math.round(video.videoHeight * scale);
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const image = context.getImageData(0, 0, canvas.width, canvas.height);
-      const code = decode(image.data, image.width, image.height);
-      if (!code?.data) return;
-
-      const valid = validateRef.current ? validateRef.current(code.data) : true;
+      const valid = validateRef.current ? validateRef.current(text) : true;
       if (!valid) {
-        onDetectRef.current(code.data);
+        const now = performance.now();
+        if (text !== lastInvalidText || now - lastInvalidAt >= INVALID_NOTICE_THROTTLE_MS) {
+          lastInvalidText = text;
+          lastInvalidAt = now;
+          onDetectRef.current(text);
+        }
         return;
       }
 
@@ -170,7 +236,7 @@ export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const container = frameRef.current;
       if (reduced || !container || container.clientWidth === 0 || container.clientHeight === 0) {
-        onDetectRef.current(code.data);
+        onDetectRef.current(text);
         return;
       }
 
@@ -178,9 +244,7 @@ export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
       video.pause();
       setFocus(
         computeQrFocus(
-          code.location,
-          canvas.width,
-          canvas.height,
+          cornersInVideo,
           video.videoWidth,
           video.videoHeight,
           container.clientWidth,
@@ -188,8 +252,100 @@ export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
         ),
       );
       detectTimer = window.setTimeout(() => {
-        if (!stopped) onDetectRef.current(code.data);
+        if (!stopped) onDetectRef.current(text);
       }, FOCUS_DURATION_MS);
+    };
+
+    const runJsQr = (video: HTMLVideoElement) => {
+      if (!jsQrDecode || !context) return;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const step = tickCount++;
+      const fullFrame = step % 4 === 3;
+      const inversion = step % 8 === 7 ? "attemptBoth" : "dontInvert";
+
+      let sx = 0;
+      let sy = 0;
+      let sw = vw;
+      let sh = vh;
+      let cw: number;
+      let ch: number;
+
+      if (fullFrame) {
+        const scale = Math.min(1, MAX_FULL_WIDTH / vw);
+        cw = Math.max(1, Math.round(vw * scale));
+        ch = Math.max(1, Math.round(vh * scale));
+      } else {
+        const side = Math.round(Math.min(vw, vh) * ROI_RATIO);
+        sx = Math.round((vw - side) / 2);
+        sy = Math.round((vh - side) / 2);
+        sw = side;
+        sh = side;
+        const target = Math.min(side, MAX_ROI_SIZE);
+        cw = target;
+        ch = target;
+      }
+
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+      context.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
+      const image = context.getImageData(0, 0, cw, ch);
+      const code = jsQrDecode(image.data, cw, ch, { inversionAttempts: inversion });
+      if (!code?.data) return;
+
+      const loc = code.location as QrLocation;
+      const cornersInVideo = [
+        loc.topLeftCorner,
+        loc.topRightCorner,
+        loc.bottomRightCorner,
+        loc.bottomLeftCorner,
+      ].map((c) => ({
+        x: sx + (c.x / cw) * sw,
+        y: sy + (c.y / ch) * sh,
+      }));
+      handleDetected(code.data, cornersInVideo, video);
+    };
+
+    const tick = (now: number) => {
+      if (stopped || locked) return;
+      frame = requestAnimationFrame(tick);
+
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || video.videoWidth === 0) return;
+
+      const interval = nativeDetector ? NATIVE_SCAN_INTERVAL_MS : JSQR_SCAN_INTERVAL_MS;
+      if (busy || now - lastRun < interval) return;
+      if (video.currentTime === lastVideoTime) return;
+      lastRun = now;
+      lastVideoTime = video.currentTime;
+
+      if (nativeDetector) {
+        busy = true;
+        nativeDetector
+          .detect(video)
+          .then((hits) => {
+            if (stopped || locked) return;
+            const match = hits.find((h) => Boolean(h.rawValue));
+            if (match?.rawValue) {
+              handleDetected(match.rawValue, cornersFromNative(match), video);
+            }
+          })
+          .catch(() => {
+            // Jika BarcodeDetector gagal di perangkat tertentu, turunkan ke jsQR.
+            nativeDetector = null;
+            void loadJsQr().then((mod) => {
+              if (!stopped) jsQrDecode = mod.default;
+            });
+          })
+          .finally(() => {
+            busy = false;
+          });
+        return;
+      }
+
+      runJsQr(video);
     };
     frame = requestAnimationFrame(tick);
 
@@ -223,7 +379,7 @@ export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
         >
           <div
             style={reticleStyle}
-            className="relative size-[64cqmin] shadow-[0_0_0_200vmax_rgba(7,8,11,0.45)] transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            className="relative size-[64cqmin] shadow-[0_0_0_200vmax_rgba(7,8,11,0.45)] transition-transform duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           >
             <span className={`left-0 top-0 border-l-4 border-t-4 ${CORNER}`} />
             <span className={`right-0 top-0 border-r-4 border-t-4 ${CORNER}`} />
