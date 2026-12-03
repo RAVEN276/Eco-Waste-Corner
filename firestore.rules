@@ -55,6 +55,10 @@ service cloud.firestore {
         return request.resource.data.get('poin', 0);
       }
 
+      function oldCooldownUntil() {
+        return resource.data.get('cooldownUntil', null);
+      }
+
       function oldPenaltyUntil() {
         return resource.data.get('penaltyUntil', null);
       }
@@ -66,8 +70,8 @@ service cloud.firestore {
       function hasPenaltyBlock() {
         return (oldPenaltyUntil() != null && oldPenaltyUntil() > request.time)
           || (resource.data.get('penaltyNote', null) != null
-            && resource.data.cooldownUntil != null
-            && resource.data.cooldownUntil > request.time);
+            && oldCooldownUntil() != null
+            && oldCooldownUntil() > request.time);
       }
 
       // Scan pertama / saat cooldown mode instan habis memberi poin instan (maks +7) dan
@@ -81,9 +85,9 @@ service cloud.firestore {
           && newPenaltyUntil() <= request.time + duration.value(16, 'm')
           && newPoin() <= oldPoin()
           && newPoin() >= oldPoin() - 3
-          && request.resource.data.totalScan == resource.data.totalScan
+          && request.resource.data.totalScan == resource.data.get('totalScan', 0)
           && (
-            request.resource.data.cooldownUntil == resource.data.cooldownUntil
+            request.resource.data.cooldownUntil == oldCooldownUntil()
             || (
               request.resource.data.cooldownUntil > request.time
               && request.resource.data.cooldownUntil <= request.time + duration.value(16, 'm')
@@ -92,19 +96,19 @@ service cloud.firestore {
 
         let isInstantScan = newPenaltyUntil() == oldPenaltyUntil()
           && !hasPenaltyBlock()
-          && (resource.data.cooldownUntil == null || resource.data.cooldownUntil <= request.time)
+          && (oldCooldownUntil() == null || oldCooldownUntil() <= request.time)
           && newPoin() > oldPoin()
           && newPoin() <= oldPoin() + 7
-          && request.resource.data.totalScan == resource.data.totalScan + 1
+          && request.resource.data.totalScan == resource.data.get('totalScan', 0) + 1
           && request.resource.data.cooldownUntil > request.time
-          && request.resource.data.cooldownUntil <= request.time + duration.value(6, 'm');
+          && request.resource.data.cooldownUntil <= request.time + duration.value(8, 'm');
 
         let isPassiveOrPending = newPenaltyUntil() == oldPenaltyUntil()
           && newPoin() == oldPoin()
-          && request.resource.data.totalScan == resource.data.totalScan
-          && request.resource.data.cooldownUntil == resource.data.cooldownUntil;
+          && request.resource.data.totalScan == resource.data.get('totalScan', 0)
+          && request.resource.data.cooldownUntil == oldCooldownUntil();
 
-        return request.resource.data.poinJSDP == resource.data.poinJSDP
+        return request.resource.data.poinJSDP == resource.data.get('poinJSDP', 0)
           && (isAutoPenalty || isInstantScan || isPassiveOrPending);
       }
 
@@ -242,58 +246,56 @@ service cloud.firestore {
           && (s.get('blockedTries', 0) is int && s.get('blockedTries', 0) >= 0 && s.get('blockedTries', 0) <= 50);
       }
 
+      // Simpan get() dan getAfter() di variabel lokal agar tidak melampaui batas 10 panggilan akses dokumen per rule.
+      function isValidScanCreate() {
+        let userBefore = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        let userAfter = getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        let reviewVal = request.resource.data.get('review', null);
+
+        return isUpjStudent()
+          && userBefore.get('disabled', false) != true
+          && (userBefore.get('penaltyUntil', null) == null || userBefore.penaltyUntil <= request.time)
+          && !(
+            userBefore.get('penaltyNote', null) != null
+            && userBefore.get('cooldownUntil', null) != null
+            && userBefore.cooldownUntil > request.time
+          )
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.scanId == scanId
+          && request.resource.data.categoryBin in ['organik', 'plastik_kertas', 'residu']
+          && request.resource.data.pointsEarned >= -3
+          && request.resource.data.pointsEarned <= 7
+          && request.resource.data.timestamp == request.time
+          && (request.resource.data.get('mlSuggestion', null) == null
+            || isMlSuggestion(request.resource.data.mlSuggestion))
+          && (
+            (
+              reviewVal == null
+              && userAfter.get('poin', 0) <= userBefore.get('poin', 0)
+              && userAfter.get('totalScan', 0) == userBefore.get('totalScan', 0)
+            )
+            || (
+              reviewVal is map
+              && reviewVal.keys().hasOnly(['status', 'note', 'reviewedBy', 'reviewedAt'])
+              && reviewVal.status == 'approved'
+              && reviewVal.note is string
+              && reviewVal.note.size() <= 500
+              && reviewVal.reviewedBy == 'Sistem (scan instan)'
+              && reviewVal.reviewedAt == request.time
+              && request.resource.data.status == 'verified'
+              && request.resource.data.pointsEarned > 0
+              && request.resource.data.photoUrl is string
+              && request.resource.data.photoUrl.size() > 0
+              && (userBefore.get('cooldownUntil', null) == null || userBefore.cooldownUntil <= request.time)
+              && userAfter.get('poin', 0) == userBefore.get('poin', 0) + request.resource.data.pointsEarned
+              && userAfter.get('totalScan', 0) == userBefore.get('totalScan', 0) + 1
+            )
+          );
+      }
+
       allow read: if (isUpjStudent() && resource.data.userId == request.auth.uid) || isAdmin();
 
-      allow create: if isUpjStudent()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('disabled', false) != true
-        && (
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('penaltyUntil', null) == null
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.penaltyUntil <= request.time
-        )
-        && !(
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('penaltyNote', null) != null
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('cooldownUntil', null) != null
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.cooldownUntil > request.time
-        )
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.scanId == scanId
-        && request.resource.data.categoryBin in ['organik', 'plastik_kertas', 'residu']
-        && request.resource.data.pointsEarned >= -3
-        && request.resource.data.pointsEarned <= 7
-        && request.resource.data.timestamp == request.time
-        && (request.resource.data.get('mlSuggestion', null) == null
-          || isMlSuggestion(request.resource.data.mlSuggestion))
-        && (
-          (
-            request.resource.data.get('review', null) == null
-            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('poin', 0)
-              <= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('poin', 0)
-            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('totalScan', 0)
-              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('totalScan', 0)
-          )
-          || (
-            request.resource.data.get('review', null) is map
-            && request.resource.data.review.keys().hasOnly(['status', 'note', 'reviewedBy', 'reviewedAt'])
-            && request.resource.data.review.status == 'approved'
-            && request.resource.data.review.note is string
-            && request.resource.data.review.note.size() <= 500
-            && request.resource.data.review.reviewedBy == 'Sistem (scan instan)'
-            && request.resource.data.review.reviewedAt == request.time
-            && request.resource.data.status == 'verified'
-            && request.resource.data.pointsEarned > 0
-            && request.resource.data.photoUrl is string
-            && request.resource.data.photoUrl.size() > 0
-            && (
-              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('cooldownUntil', null) == null
-              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.cooldownUntil <= request.time
-            )
-            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('poin', 0)
-              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('poin', 0)
-                + request.resource.data.pointsEarned
-            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('totalScan', 0)
-              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('totalScan', 0) + 1
-          )
-        );
+      allow create: if isValidScanCreate();
 
       // The only change an admin may make to a scan is its review. Points are never touched here.
       allow update: if isAdmin()
