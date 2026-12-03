@@ -87,7 +87,7 @@ Membuat dan mencetak:
 
 Kalau alamat aplikasi berubah, semua kode harus dicetak ulang. Untuk lokasi baru, tambahkan di `lib/data/seed.json` (id huruf kecil dan tanda hubung), jalankan `npm run seed`, lalu `npm run qr`.
 
-Batasan: kode QR bisa difoto lalu dipindai dari jauh, atau tautannya diketik manual. Penghalang yang ada: foto bukti hanya dari kamera, jeda 5 menit (15 menit bila pelanggaran), dan penalti untuk jenis sampah yang tidak cocok dengan tong. Memastikan orangnya benar-benar berada di lokasi butuh pemeriksaan di server (misalnya kode yang berganti berkala), yang memerlukan Cloud Functions.
+Batasan: kode QR bisa difoto lalu dipindai dari jauh, atau tautannya diketik manual. Penghalang yang ada: foto bukti hanya dari kamera, jeda 5 menit (15 menit bila pelanggaran; sedang dimatikan sementara untuk showcase, lihat Mode showcase), dan penalti untuk jenis sampah yang tidak cocok dengan tong. Memastikan orangnya benar-benar berada di lokasi butuh pemeriksaan di server (misalnya kode yang berganti berkala), yang memerlukan Cloud Functions.
 
 ## Foto bukti
 
@@ -122,7 +122,7 @@ Model dilatih di luar repo dari dataset publik Garbage Dataset (Kaggle `sumn2u/g
 | `DESIGN.md`               | Arah visual: identitas, palet dan kontras, tipografi, dial, komposisi halaman     |
 | `lib/firebase/`           | Config, auth, firestore, pemetaan error                                           |
 | `lib/validation/email.ts` | `isValidEmail`, panjang minimal kata sandi, pesan validasi                        |
-| `lib/scoring.ts`          | Poin berjenjang, penalti, cooldown 5 menit (15 menit pelanggaran), kurs penukaran |
+| `lib/scoring.ts`          | Poin berjenjang, penalti, cooldown (`COOLDOWN_SECONDS`, `PENALTY_COOLDOWN_SECONDS`), kurs penukaran |
 | `lib/photo.ts`            | Validasi, hash, dan kompresi foto bukti                                           |
 | `lib/qr.ts`               | Format dan pembaca isi QR tong (lokasi dan jenis tong)                            |
 | `lib/ml/classify.ts`      | Pengenal jenis sampah dari foto (saran saja), model di `public/models/`           |
@@ -137,6 +137,8 @@ Model dilatih di luar repo dari dataset publik Garbage Dataset (Kaggle `sumn2u/g
 | Lainnya       |       | 0              |
 
 Poin dasar: Organik 3, Plastik/Kertas 5, Residu 2. Penalti: sampah tidak cocok dengan slot (-3), foto duplikat via hash SHA-256 (-3), scan saat cooldown (-2). Saldo tidak pernah di bawah 0.
+
+**Mode showcase (sementara):** untuk keperluan showcase aplikasi, jeda antar scan dimatikan (`COOLDOWN_SECONDS = 0`) dan jeda hanya dipasang 30 detik setelah pelanggaran (`PENALTY_COOLDOWN_SECONDS = 30`). Aturan normal yang harus dikembalikan sesudahnya: `COOLDOWN_SECONDS = 300` (5 menit) dan `PENALTY_COOLDOWN_SECONDS = 900` (15 menit). Teks di aplikasi mengikuti kedua angka ini, dan `firestore.rules` tidak perlu diubah karena batasnya 16 menit.
 
 ## Penukaran ke poin JSDP
 

@@ -5,11 +5,12 @@ import { ExchangeRate } from "@/components/ui/ExchangeRate";
 import { BIN_LIST } from "@/lib/data/bins";
 import {
   BASE_POINTS,
-  COOLDOWN_MINUTES,
+  COOLDOWN_SECONDS,
   EXCHANGE_JSDP,
   EXCHANGE_POIN,
   FULL_PROOF_BONUS,
-  PENALTY_COOLDOWN_MINUTES,
+  PENALTY_COOLDOWN_SECONDS,
+  durationLabel,
   PENALTY_LABEL,
   PENALTY_POINTS,
   SCORE_TABLE_ROWS,
@@ -25,7 +26,7 @@ const STEPS = [
   { title: "Foto bukti", text: "Foto sampah yang dibuang langsung dengan kamera, lalu pilih jenis sampahnya." },
   {
     title: "Tinjauan admin dan poin masuk",
-    text: `Cek otomatis tahap 1 menghitung poin, lalu poin baru masuk ke saldo setelah disetujui admin di tahap 2. Jeda scan berikutnya ${COOLDOWN_MINUTES} menit (${PENALTY_COOLDOWN_MINUTES} menit jika terjadi pelanggaran).`,
+    text: `Cek otomatis tahap 1 menghitung poin, lalu poin baru masuk ke saldo setelah disetujui admin di tahap 2. ${COOLDOWN_SECONDS > 0 ? `Jeda scan berikutnya ${durationLabel(COOLDOWN_SECONDS)} (${durationLabel(PENALTY_COOLDOWN_SECONDS)} jika terjadi pelanggaran).` : `Tidak ada jeda antar scan, kecuali jeda ${durationLabel(PENALTY_COOLDOWN_SECONDS)} setelah pelanggaran.`}`,
   },
   {
     title: "Tukar jadi JSDP",
@@ -129,8 +130,8 @@ export function PointRules() {
               ))}
             </ul>
             <p className="mt-3 text-sm text-mist">
-              Saldo poin tidak pernah turun di bawah 0, dan pelanggaran memperpanjang jeda scan menjadi{" "}
-              {PENALTY_COOLDOWN_MINUTES} menit.
+              Saldo poin tidak pernah turun di bawah 0, dan pelanggaran membuat jeda scan menjadi{" "}
+              {durationLabel(PENALTY_COOLDOWN_SECONDS)}.
             </p>
           </div>
 

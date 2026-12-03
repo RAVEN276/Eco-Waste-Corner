@@ -20,7 +20,7 @@ import { pickQuestions } from "@/lib/data/quiz";
 import { describeFirebaseError } from "@/lib/firebase/errors";
 import { submitScan, type SubmitScanResult } from "@/lib/firebase/firestore";
 import { QR_PARAM_BIN, QR_PARAM_LOCATION, scanTargetFromParams, type ScanTarget } from "@/lib/qr";
-import { COOLDOWN_MINUTES, PENALTY_COOLDOWN_MINUTES } from "@/lib/scoring";
+import { COOLDOWN_SECONDS, PENALTY_COOLDOWN_SECONDS, durationLabel } from "@/lib/scoring";
 import type { MlSuggestion, QuizAnswerRecord, QuizQuestion } from "@/lib/types";
 import { useUserStore } from "@/store/useUserStore";
 
@@ -206,8 +206,11 @@ export function ScanFlow() {
             {cooldown.label}
           </span>
           <p className="text-sm">
-            <strong className="sr-only">Jeda scan {cooldown.label}. </strong>Jeda {COOLDOWN_MINUTES} menit untuk scan
-            biasa ({PENALTY_COOLDOWN_MINUTES} menit bila ada pelanggaran). Kamu bisa menyiapkan pilihan sambil menunggu.
+            <strong className="sr-only">Jeda scan {cooldown.label}. </strong>
+            {COOLDOWN_SECONDS > 0
+              ? `Jeda ${durationLabel(COOLDOWN_SECONDS)} untuk scan biasa (${durationLabel(PENALTY_COOLDOWN_SECONDS)} bila ada pelanggaran).`
+              : `Jeda ${durationLabel(PENALTY_COOLDOWN_SECONDS)} karena scan sebelumnya melanggar aturan.`}{" "}
+            Kamu bisa menyiapkan pilihan sambil menunggu.
           </p>
         </div>
       ) : null}

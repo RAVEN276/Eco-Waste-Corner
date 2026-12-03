@@ -1,10 +1,16 @@
 import type { BinCategory, PenaltyReason, ScanStatus } from "@/lib/types";
 
-export const COOLDOWN_MINUTES = 5;
-export const COOLDOWN_MS = COOLDOWN_MINUTES * 60 * 1000;
+export const COOLDOWN_SECONDS: number = 0;
+export const COOLDOWN_MS = COOLDOWN_SECONDS * 1000;
 
-export const PENALTY_COOLDOWN_MINUTES = 15;
-export const PENALTY_COOLDOWN_MS = PENALTY_COOLDOWN_MINUTES * 60 * 1000;
+export const PENALTY_COOLDOWN_SECONDS: number = 30;
+export const PENALTY_COOLDOWN_MS = PENALTY_COOLDOWN_SECONDS * 1000;
+
+/** Mengubah lama jeda dalam detik menjadi teks, misalnya "30 detik" atau "5 menit". */
+export function durationLabel(seconds: number): string {
+  if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} menit`;
+  return `${seconds} detik`;
+}
 
 export const BASE_POINTS: Record<BinCategory, number> = {
   organik: 3,

@@ -8,7 +8,7 @@ import { AlertIcon, CheckIcon } from "@/components/ui/Icons";
 import { InlineNotice } from "@/components/ui/States";
 import { useCooldown } from "@/hooks/useCooldown";
 import type { SubmitScanResult } from "@/lib/firebase/firestore";
-import { EXCHANGE_JSDP, PENALTY_COOLDOWN_MINUTES, maxExchangePackages } from "@/lib/scoring";
+import { EXCHANGE_JSDP, PENALTY_COOLDOWN_SECONDS, durationLabel, maxExchangePackages } from "@/lib/scoring";
 import type { BinCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +70,7 @@ export function ResultStep({
 
       <InlineNotice tone={penalized ? "warning" : "info"}>
         {penalized
-          ? `Pelanggaran tercatat pada cek otomatis tahap 1. Jeda scan berikutnya diperpanjang menjadi ${PENALTY_COOLDOWN_MINUTES} menit.`
+          ? `Pelanggaran tercatat pada cek otomatis tahap 1. Jeda scan berikutnya menjadi ${durationLabel(PENALTY_COOLDOWN_SECONDS)}.`
           : pendingPoints > 0
             ? `Cek otomatis tahap 1 selesai. Poin sebesar +${pendingPoints} baru masuk ke saldo setelah scan ini disetujui oleh admin. Jika ditolak, kamu tidak menerima poin tersebut dan bisa melihat alasannya di riwayat dashboard.`
             : "Cek otomatis tahap 1 selesai tanpa poin karena jawaban kuis belum memenuhi syarat. Scan tetap tercatat untuk ditinjau admin."}

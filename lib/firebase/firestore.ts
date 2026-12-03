@@ -371,7 +371,7 @@ export interface SubmitScanResult {
   /** Original positive points recorded on the scan, awarded once admin approves. */
   pendingPoints: number;
   balance: number;
-  cooldownUntil: number;
+  cooldownUntil: number | null;
 }
 
 export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResult> {
@@ -433,7 +433,10 @@ export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResu
     const pointsRecorded = isPenalized ? applied : breakdown.net;
     const cooldownUntil = isPenalized
       ? Math.max(profile.cooldownUntil ?? 0, now + PENALTY_COOLDOWN_MS)
-      : now + COOLDOWN_MS;
+      : COOLDOWN_MS > 0
+        ? now + COOLDOWN_MS
+        : profile.cooldownUntil;
+    const cooldownChanged = cooldownUntil !== null && cooldownUntil !== profile.cooldownUntil;
 
     tx.set(scanRef, {
       scanId: scanRef.id,
@@ -468,7 +471,7 @@ export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResu
     tx.update(userRef, {
       poin: balance,
       totalScan: profile.totalScan,
-      cooldownUntil: Timestamp.fromMillis(cooldownUntil),
+      ...(cooldownChanged ? { cooldownUntil: Timestamp.fromMillis(cooldownUntil) } : {}),
     });
 
     return { scanId: scanRef.id, breakdown, applied, pendingPoints, balance, cooldownUntil };
