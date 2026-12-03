@@ -73,7 +73,7 @@ const userRefs = (await db.collection("users").select().get()).docs.map((d) => d
 for (let i = 0; i < userRefs.length; i += BATCH_SIZE) {
   const batch = db.batch();
   for (const ref of userRefs.slice(i, i + BATCH_SIZE)) {
-    batch.update(ref, { poin: 0, poinJSDP: 0, totalScan: 0, cooldownUntil: null });
+    batch.update(ref, { poin: 0, poinJSDP: 0, totalScan: 0, cooldownUntil: null, penaltyUntil: null });
   }
   await batch.commit();
 }

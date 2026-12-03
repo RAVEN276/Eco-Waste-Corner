@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
-import { ReviewBadge, USER_REVIEW_LABELS } from "@/components/admin/ReviewBadge";
+import { ReviewBadge, userReviewLabelsFor } from "@/components/admin/ReviewBadge";
 import { reviewState, type ReviewFilter } from "@/components/admin/adminLabels";
 import { ReviewNote } from "@/components/dashboard/ReviewNote";
 
@@ -61,7 +61,7 @@ function VerificationDetails({ scan }: { scan: ScanRecord }) {
     <div>
       <div className="flex flex-wrap items-center gap-1.5">
         <Stage1Badge scan={scan} />
-        <ReviewBadge state={reviewState(scan)} labels={USER_REVIEW_LABELS} />
+        <ReviewBadge state={reviewState(scan)} labels={userReviewLabelsFor(scan)} />
       </div>
       {scan.penaltyReason ? (
         <p className="mt-1.5 text-xs text-brick-ink">{PENALTY_LABEL[scan.penaltyReason]}</p>
@@ -159,7 +159,7 @@ export function HistoryList() {
           Riwayat pembuangan sampah
         </h2>
         <p className="text-sm text-muted">
-          Tahap 1 cek otomatis, tahap 2 verifikasi admin.
+          Scan instan langsung masuk saldo; scan saat jeda atau tanpa foto diverifikasi admin.
         </p>
       </div>
 

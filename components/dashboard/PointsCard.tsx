@@ -5,7 +5,7 @@ import { StationScene } from "@/components/art/BinArt";
 import { buttonClasses } from "@/components/ui/Button";
 import { CountUp } from "@/components/ui/CountUp";
 import { ScrollLinked } from "@/components/ui/ScrollLinked";
-import { useCooldown } from "@/hooks/useCooldown";
+import { useCooldown, usePenaltyCooldown } from "@/hooks/useCooldown";
 import { COOLDOWN_MINUTES } from "@/lib/scoring";
 import { useUserStore } from "@/store/useUserStore";
 
@@ -17,6 +17,7 @@ export function PointsCard() {
   const poin = useUserStore((s) => s.poin);
   const totalScan = useUserStore((s) => s.profile?.totalScan ?? 0);
   const cooldown = useCooldown();
+  const penalty = usePenaltyCooldown();
 
   return (
     <ScrollLinked
@@ -38,28 +39,35 @@ export function PointsCard() {
             <CountUp value={poin} duration={1.1} />
           </p>
           <p className="mt-4 max-w-md text-sm">
-            Dari {totalScan} scan pemilahan yang sudah disetujui admin. Poin ini bisa ditukar jadi poin
-            JSDP di panel tukar poin di bawah.
+            Dari {totalScan} scan pemilahan yang sudah disetujui. Poin ini bisa ditukar jadi poin JSDP di panel
+            tukar poin di bawah.
           </p>
         </div>
 
         <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p role="status" className="flex items-center gap-3">
-            {cooldown.active ? (
+            {penalty.active ? (
+              <>
+                <span className="font-display text-4xl font-extrabold leading-none tabular-nums sm:text-5xl">
+                  {penalty.label}
+                </span>
+                <span className="text-sm">jeda blokir penalti</span>
+              </>
+            ) : cooldown.active ? (
               <>
                 <span className="font-display text-4xl font-extrabold leading-none tabular-nums sm:text-5xl">
                   {cooldown.label}
                 </span>
-                <span className="text-sm">sampai scan berikutnya</span>
+                <span className="text-sm">menuju poin instan (tetap bisa scan via verifikasi admin)</span>
               </>
             ) : (
               <span className="text-sm font-bold">
-                Siap scan (jeda {COOLDOWN_MINUTES} menit antar scan)
+                Siap scan poin instan (jeda mode instan {COOLDOWN_MINUTES} menit)
               </span>
             )}
           </p>
           <Link href="/scan" className={buttonClasses("light", "lg", "sm:shrink-0")}>
-            {cooldown.active ? "Lihat status scan" : "Scan sekarang"}
+            {penalty.active ? "Lihat status scan" : "Scan sekarang"}
           </Link>
         </div>
 

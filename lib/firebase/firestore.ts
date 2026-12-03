@@ -38,13 +38,13 @@ import { DEFAULT_QUIZ_BANK, QUESTIONS_PER_SCAN } from "@/lib/data/quiz";
 import seed from "@/lib/data/seed.json";
 import {
   COOLDOWN_MS,
+  INSTANT_REVIEWER,
   PENALTY_COOLDOWN_MS,
-  PENALTY_LABEL,
-  PENALTY_POINTS,
   applyToBalance,
   calculateScore,
   exchangeQuote,
   isCoolingDown,
+  isPenaltyBlocked,
   type ScoreBreakdown,
 } from "@/lib/scoring";
 import type {
@@ -81,6 +81,7 @@ function mapUser(uid: string, data: DocumentData): UserProfile {
     poinJSDP: Number(data.poinJSDP ?? 0),
     totalScan: Number(data.totalScan ?? 0),
     cooldownUntil: toMillis(data.cooldownUntil),
+    penaltyUntil: toMillis(data.penaltyUntil),
     penaltyNote: typeof data.penaltyNote === "string" && data.penaltyNote.trim() !== "" ? data.penaltyNote : null,
     penaltyUpdatedAt: toMillis(data.penaltyUpdatedAt),
     penaltyUpdatedBy: typeof data.penaltyUpdatedBy === "string" ? data.penaltyUpdatedBy : null,
@@ -202,6 +203,7 @@ export async function ensureUserProfile(identity: {
     poinJSDP: 0,
     totalScan: 0,
     cooldownUntil: null,
+    penaltyUntil: null,
     disabled: false,
     createdAt: serverTimestamp(),
   });
@@ -433,6 +435,7 @@ export async function setUserPenaltyCooldown(
   action: PenaltyCooldownUpdate,
 ): Promise<{
   cooldownUntil: number | null;
+  penaltyUntil: number | null;
   penaltyNote: string | null;
   penaltyUpdatedAt: number | null;
   penaltyUpdatedBy: string | null;
@@ -446,11 +449,18 @@ export async function setUserPenaltyCooldown(
   if (action.mode === "clear") {
     await updateDoc(userRef, {
       cooldownUntil: null,
+      penaltyUntil: null,
       penaltyNote: null,
       penaltyUpdatedAt: serverTimestamp(),
       penaltyUpdatedBy: email,
     });
-    return { cooldownUntil: null, penaltyNote: null, penaltyUpdatedAt: Date.now(), penaltyUpdatedBy: email };
+    return {
+      cooldownUntil: null,
+      penaltyUntil: null,
+      penaltyNote: null,
+      penaltyUpdatedAt: Date.now(),
+      penaltyUpdatedBy: email,
+    };
   }
 
   const minutes = Math.trunc(action.minutes);
@@ -465,24 +475,33 @@ export async function setUserPenaltyCooldown(
     throw new Error("Catatan penalti maksimal 500 karakter.");
   }
 
-  const targetCooldown = await runTransaction(db, async (tx) => {
+  const target = await runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
     if (!snap.exists()) throw new Error("Profil pengguna tidak ditemukan.");
     const profile = mapUser(uid, snap.data());
     const now = Date.now();
-    const base = profile.cooldownUntil !== null && profile.cooldownUntil > now ? profile.cooldownUntil : now;
-    const nextUntil = base + minutes * 60_000;
+    const existingPenalty =
+      profile.penaltyUntil !== undefined && profile.penaltyUntil !== null
+        ? profile.penaltyUntil
+        : profile.penaltyNote
+          ? profile.cooldownUntil
+          : null;
+    const base = existingPenalty !== null && existingPenalty > now ? existingPenalty : now;
+    const nextPenaltyUntil = base + minutes * 60_000;
+    const nextCooldownUntil = Math.max(profile.cooldownUntil ?? 0, nextPenaltyUntil);
     tx.update(userRef, {
-      cooldownUntil: Timestamp.fromMillis(nextUntil),
+      cooldownUntil: Timestamp.fromMillis(nextCooldownUntil),
+      penaltyUntil: Timestamp.fromMillis(nextPenaltyUntil),
       penaltyNote: trimmedNote,
       penaltyUpdatedAt: serverTimestamp(),
       penaltyUpdatedBy: email,
     });
-    return nextUntil;
+    return { nextCooldownUntil, nextPenaltyUntil };
   });
 
   return {
-    cooldownUntil: targetCooldown,
+    cooldownUntil: target.nextCooldownUntil,
+    penaltyUntil: target.nextPenaltyUntil,
     penaltyNote: trimmedNote,
     penaltyUpdatedAt: Date.now(),
     penaltyUpdatedBy: email,
@@ -586,12 +605,15 @@ export interface SubmitScanInput {
 export interface SubmitScanResult {
   scanId: string;
   breakdown: ScoreBreakdown;
-  /** Immediate point delta applied to balance (negative on penalty, 0 while waiting for admin approval). */
+  /** Immediate point delta applied to balance (positive on instant scan, negative on penalty, 0 while waiting for admin approval). */
   applied: number;
-  /** Original positive points recorded on the scan, awarded once admin approves. */
+  /** Original positive points recorded on the scan when waiting for admin approval (0 on instant or penalized scan). */
   pendingPoints: number;
+  /** True when points were immediately credited without waiting for admin review. */
+  instant: boolean;
   balance: number;
-  cooldownUntil: number;
+  cooldownUntil: number | null;
+  penaltyUntil: number | null;
 }
 
 export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResult> {
@@ -606,7 +628,7 @@ export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResu
     duplicatePhoto = await photoHashExists(input.uid, photoHash);
   }
 
-  let breakdown = calculateScore({
+  const breakdown = calculateScore({
     category: input.category,
     quizCorrect: input.quizCorrect,
     quizTotal: input.quizTotal,
@@ -630,30 +652,39 @@ export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResu
     const profile = mapUser(input.uid, userSnap.data());
 
     const now = Date.now();
-    const violatedCooldown = isCoolingDown(profile.cooldownUntil, now);
-
-    if (violatedCooldown) {
-      breakdown = {
-        base: breakdown.base,
-        tier: "nol",
-        tierLabel: PENALTY_LABEL.cooldown_violation,
-        earned: 0,
-        penalty: "cooldown_violation",
-        penaltyPoints: PENALTY_POINTS.cooldown_violation,
-        net: -PENALTY_POINTS.cooldown_violation,
-        status: "penalized",
-      };
+    if (isPenaltyBlocked(profile, now)) {
+      throw new Error("Akunmu sedang dalam jeda blokir penalti. Tunggu hingga hitung mundur selesai.");
     }
 
     const isPenalized = breakdown.status === "penalized";
-    const { balance, applied } = isPenalized
-      ? applyToBalance(profile.poin, breakdown.net)
-      : { balance: profile.poin, applied: 0 };
-    const pendingPoints = isPenalized ? 0 : breakdown.net;
-    const pointsRecorded = isPenalized ? applied : breakdown.net;
-    const cooldownUntil = isPenalized
-      ? Math.max(profile.cooldownUntil ?? 0, now + PENALTY_COOLDOWN_MS)
-      : now + COOLDOWN_MS;
+    const canInstant = !isPenalized && !isCoolingDown(profile.cooldownUntil, now) && breakdown.status === "verified";
+
+    let balance = profile.poin;
+    let applied = 0;
+    let pendingPoints = 0;
+    let pointsRecorded = breakdown.net;
+    let nextTotalScan = profile.totalScan;
+    let nextCooldownUntil: number | null = profile.cooldownUntil;
+    let nextPenaltyUntil: number | null = profile.penaltyUntil ?? null;
+
+    if (isPenalized) {
+      const deduction = applyToBalance(profile.poin, breakdown.net);
+      balance = deduction.balance;
+      applied = deduction.applied;
+      pointsRecorded = deduction.applied;
+      nextPenaltyUntil = Math.max(profile.penaltyUntil ?? 0, now + PENALTY_COOLDOWN_MS);
+      nextCooldownUntil = Math.max(profile.cooldownUntil ?? 0, nextPenaltyUntil);
+    } else if (canInstant) {
+      balance = profile.poin + breakdown.earned;
+      applied = breakdown.earned;
+      pendingPoints = 0;
+      pointsRecorded = breakdown.earned;
+      nextTotalScan = profile.totalScan + 1;
+      nextCooldownUntil = now + COOLDOWN_MS;
+    } else {
+      pendingPoints = breakdown.net;
+      pointsRecorded = breakdown.net;
+    }
 
     tx.set(scanRef, {
       scanId: scanRef.id,
@@ -673,6 +704,16 @@ export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResu
       penaltyReason: breakdown.penalty,
       timestamp: serverTimestamp(),
       mlSuggestion: input.mlSuggestion,
+      ...(canInstant
+        ? {
+            review: {
+              status: "approved",
+              note: "Disetujui otomatis (scan instan).",
+              reviewedBy: INSTANT_REVIEWER,
+              reviewedAt: serverTimestamp(),
+            },
+          }
+        : {}),
     });
 
     if (photoData) {
@@ -685,13 +726,27 @@ export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResu
       });
     }
 
-    tx.update(userRef, {
+    const userUpdate: Record<string, unknown> = {
       poin: balance,
-      totalScan: profile.totalScan,
-      cooldownUntil: Timestamp.fromMillis(cooldownUntil),
-    });
+      totalScan: nextTotalScan,
+      cooldownUntil: nextCooldownUntil !== null ? Timestamp.fromMillis(nextCooldownUntil) : null,
+    };
+    if (isPenalized && nextPenaltyUntil !== null) {
+      userUpdate.penaltyUntil = Timestamp.fromMillis(nextPenaltyUntil);
+    }
 
-    return { scanId: scanRef.id, breakdown, applied, pendingPoints, balance, cooldownUntil };
+    tx.update(userRef, userUpdate);
+
+    return {
+      scanId: scanRef.id,
+      breakdown,
+      applied,
+      pendingPoints,
+      instant: canInstant,
+      balance,
+      cooldownUntil: nextCooldownUntil,
+      penaltyUntil: nextPenaltyUntil,
+    };
   });
 }
 

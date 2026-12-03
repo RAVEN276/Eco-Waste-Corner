@@ -22,27 +22,41 @@ export function formatDuration(ms: number): string {
 }
 
 /**
- * Live countdown driven by the Zustand `cooldownUntil` value. The clock is read
- * inside effects only, so server rendering and hydration stay deterministic.
+ * Live countdown driven by an epoch-millis deadline. The clock is read inside
+ * effects only, so server rendering and hydration stay deterministic.
  */
-export function useCooldown(): CooldownState {
-  const cooldownUntil = useUserStore((s) => s.cooldownUntil);
+function useCountdown(until: number | null): CooldownState {
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    if (cooldownUntil === null) return;
+    if (until === null) return;
     const tick = () => {
       const current = Date.now();
       setNow(current);
       return current;
     };
-    if (tick() >= cooldownUntil) return;
+    if (tick() >= until) return;
     const id = window.setInterval(() => {
-      if (tick() >= cooldownUntil) window.clearInterval(id);
+      if (tick() >= until) window.clearInterval(id);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [cooldownUntil]);
+  }, [until]);
 
-  const remainingMs = cooldownUntil !== null && now !== null ? Math.max(0, cooldownUntil - now) : 0;
+  const remainingMs = until !== null && now !== null ? Math.max(0, until - now) : 0;
   return { active: remainingMs > 0, remainingMs, label: formatDuration(remainingMs) };
+}
+
+/** Hitung mundur masa jeda mode poin instan (scan selama masa ini tetap bisa lewat verifikasi admin). */
+export function useCooldown(): CooldownState {
+  const cooldownUntil = useUserStore((s) => s.cooldownUntil);
+  return useCountdown(cooldownUntil);
+}
+
+/** Hitung mundur jeda blokir penalti (pelanggaran otomatis atau hukuman dari admin). */
+export function usePenaltyCooldown(): CooldownState {
+  const penaltyUntil = useUserStore((s) => s.penaltyUntil);
+  const cooldownUntil = useUserStore((s) => s.cooldownUntil);
+  const hasPenaltyNote = useUserStore((s) => Boolean(s.profile?.penaltyNote));
+  const until = penaltyUntil ?? (hasPenaltyNote ? cooldownUntil : null);
+  return useCountdown(until);
 }

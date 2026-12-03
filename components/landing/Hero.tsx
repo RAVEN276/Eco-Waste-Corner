@@ -13,7 +13,7 @@ const STEPS = [
   "Pindai QR di tong",
   "Jawab 2 soal kuis",
   "Foto sampah yang kamu buang",
-  `Tunggu jeda ${COOLDOWN_MINUTES} menit untuk scan berikutnya`,
+  `Klaim poin instan (atau verifikasi admin dalam jeda ${COOLDOWN_MINUTES} menit)`,
 ];
 
 function delay(ms: number): CSSProperties {

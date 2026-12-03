@@ -55,14 +55,33 @@ service cloud.firestore {
         return request.resource.data.get('poin', 0);
       }
 
-      // Scan hanya boleh mengurangi poin saat pelanggaran otomatis (maks -3) dan mengatur
-      // cooldown (5 menit normal, 15 menit pelanggaran). Poin hasil scan baru masuk ke saldo
-      // setelah disetujui admin lewat isAdminPointUpdate().
+      function oldPenaltyUntil() {
+        return resource.data.get('penaltyUntil', null);
+      }
+
+      function newPenaltyUntil() {
+        return request.resource.data.get('penaltyUntil', null);
+      }
+
+      function hasPenaltyBlock() {
+        return (oldPenaltyUntil() != null && oldPenaltyUntil() > request.time)
+          || (resource.data.get('penaltyNote', null) != null
+            && resource.data.cooldownUntil != null
+            && resource.data.cooldownUntil > request.time);
+      }
+
+      // Scan pertama / saat cooldown mode instan habis memberi poin instan (maks +7) dan
+      // menyalakan jeda mode instan 5 menit. Scan di dalam jeda 5 menit tetap diizinkan tanpa
+      // penalti, tetapi poin menunggu persetujuan admin. Penalti otomatis (maks -3) memblokir
+      // scan selama 15 menit via penaltyUntil.
       function isScanUpdate() {
-        return request.resource.data.poinJSDP == resource.data.poinJSDP
-          && request.resource.data.totalScan == resource.data.totalScan
+        let isAutoPenalty = newPenaltyUntil() != oldPenaltyUntil()
+          && !hasPenaltyBlock()
+          && newPenaltyUntil() > request.time
+          && newPenaltyUntil() <= request.time + duration.value(16, 'm')
           && newPoin() <= oldPoin()
           && newPoin() >= oldPoin() - 3
+          && request.resource.data.totalScan == resource.data.totalScan
           && (
             request.resource.data.cooldownUntil == resource.data.cooldownUntil
             || (
@@ -70,6 +89,23 @@ service cloud.firestore {
               && request.resource.data.cooldownUntil <= request.time + duration.value(16, 'm')
             )
           );
+
+        let isInstantScan = newPenaltyUntil() == oldPenaltyUntil()
+          && !hasPenaltyBlock()
+          && (resource.data.cooldownUntil == null || resource.data.cooldownUntil <= request.time)
+          && newPoin() > oldPoin()
+          && newPoin() <= oldPoin() + 7
+          && request.resource.data.totalScan == resource.data.totalScan + 1
+          && request.resource.data.cooldownUntil > request.time
+          && request.resource.data.cooldownUntil <= request.time + duration.value(6, 'm');
+
+        let isPassiveOrPending = newPenaltyUntil() == oldPenaltyUntil()
+          && newPoin() == oldPoin()
+          && request.resource.data.totalScan == resource.data.totalScan
+          && request.resource.data.cooldownUntil == resource.data.cooldownUntil;
+
+        return request.resource.data.poinJSDP == resource.data.poinJSDP
+          && (isAutoPenalty || isInstantScan || isPassiveOrPending);
       }
 
       // Pemilik akun yang dinonaktifkan tidak boleh memperbarui profil, scan, atau penukaran.
@@ -91,6 +127,7 @@ service cloud.firestore {
             'poin',
             'totalScan',
             'cooldownUntil',
+            'penaltyUntil',
             'penaltyNote',
             'penaltyUpdatedAt',
             'penaltyUpdatedBy',
@@ -125,6 +162,7 @@ service cloud.firestore {
         let gained = request.resource.data.poinJSDP - resource.data.poinJSDP;
         return request.resource.data.totalScan == resource.data.totalScan
           && request.resource.data.cooldownUntil == resource.data.cooldownUntil
+          && request.resource.data.get('penaltyUntil', null) == resource.data.get('penaltyUntil', null)
           && spent > 0
           && spent % 10 == 0
           && gained * 10 == spent * 5;
@@ -139,6 +177,7 @@ service cloud.firestore {
         && request.resource.data.poinJSDP == 0
         && request.resource.data.totalScan == 0
         && request.resource.data.cooldownUntil == null
+        && request.resource.data.get('penaltyUntil', null) == null
         && request.resource.data.get('disabled', false) == false;
 
       // Identity fields and admin-managed moderation fields are protected from owner writes.
@@ -207,6 +246,15 @@ service cloud.firestore {
 
       allow create: if isUpjStudent()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('disabled', false) != true
+        && (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('penaltyUntil', null) == null
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.penaltyUntil <= request.time
+        )
+        && !(
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('penaltyNote', null) != null
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('cooldownUntil', null) != null
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.cooldownUntil > request.time
+        )
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.scanId == scanId
         && request.resource.data.categoryBin in ['organik', 'plastik_kertas', 'residu']
@@ -214,7 +262,38 @@ service cloud.firestore {
         && request.resource.data.pointsEarned <= 7
         && request.resource.data.timestamp == request.time
         && (request.resource.data.get('mlSuggestion', null) == null
-          || isMlSuggestion(request.resource.data.mlSuggestion));
+          || isMlSuggestion(request.resource.data.mlSuggestion))
+        && (
+          (
+            request.resource.data.get('review', null) == null
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('poin', 0)
+              <= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('poin', 0)
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('totalScan', 0)
+              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('totalScan', 0)
+          )
+          || (
+            request.resource.data.get('review', null) is map
+            && request.resource.data.review.keys().hasOnly(['status', 'note', 'reviewedBy', 'reviewedAt'])
+            && request.resource.data.review.status == 'approved'
+            && request.resource.data.review.note is string
+            && request.resource.data.review.note.size() <= 500
+            && request.resource.data.review.reviewedBy == 'Sistem (scan instan)'
+            && request.resource.data.review.reviewedAt == request.time
+            && request.resource.data.status == 'verified'
+            && request.resource.data.pointsEarned > 0
+            && request.resource.data.photoUrl is string
+            && request.resource.data.photoUrl.size() > 0
+            && (
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('cooldownUntil', null) == null
+              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.cooldownUntil <= request.time
+            )
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('poin', 0)
+              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('poin', 0)
+                + request.resource.data.pointsEarned
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('totalScan', 0)
+              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('totalScan', 0) + 1
+          )
+        );
 
       // The only change an admin may make to a scan is its review. Points are never touched here.
       allow update: if isAdmin()

@@ -8,6 +8,7 @@ import { InlineNotice } from "@/components/ui/States";
 import { formatDuration } from "@/hooks/useCooldown";
 import { ADMIN_EMAIL } from "@/lib/admin";
 import type { PenaltyCooldownUpdate } from "@/lib/firebase/firestore";
+import { getPenaltyDeadline } from "@/lib/scoring";
 import type { UserProfile } from "@/lib/types";
 import { cn, formatDateTime, initials } from "@/lib/utils";
 
@@ -56,8 +57,9 @@ export function UserControlPanel({
     return () => setDeleteConfirmOpen(false);
   }, []);
 
+  const penaltyDeadline = getPenaltyDeadline(user);
   const remainingMs =
-    user.cooldownUntil !== null && now !== null ? Math.max(0, user.cooldownUntil - now) : 0;
+    penaltyDeadline !== null && now !== null ? Math.max(0, penaltyDeadline - now) : 0;
   const hasActiveCooldown = remainingMs > 0;
   const isSelfAdmin = user.email.toLowerCase() === ADMIN_EMAIL;
 
@@ -210,7 +212,7 @@ export function UserControlPanel({
           {hasActiveCooldown ? (
             <span className="inline-flex items-center gap-1.5 rounded-ctl border-2 border-line bg-kertas-soft px-2.5 py-1 text-xs font-bold text-ink">
               <ClockIcon className="size-3.5 shrink-0" />
-              Jeda {formatDuration(remainingMs)}
+              Blokir penalti {formatDuration(remainingMs)}
             </span>
           ) : null}
         </div>
@@ -278,12 +280,12 @@ export function UserControlPanel({
           <h4 id="judul-atur-penalti" className="font-display text-xl font-extrabold sm:text-2xl">
             Waktu penalti & catatan pengguna
           </h4>
-          {hasActiveCooldown && user.cooldownUntil ? (
+          {hasActiveCooldown && penaltyDeadline ? (
             <span className="text-xs font-bold text-brick-ink">
-              Sisa {formatDuration(remainingMs)} (hingga {formatDateTime(user.cooldownUntil)})
+              Sisa {formatDuration(remainingMs)} (hingga {formatDateTime(penaltyDeadline)})
             </span>
           ) : (
-            <span className="text-xs text-muted">Tidak ada jeda aktif</span>
+            <span className="text-xs text-muted">Tidak ada blokir penalti aktif</span>
           )}
         </div>
 

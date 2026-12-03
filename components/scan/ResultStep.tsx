@@ -6,9 +6,9 @@ import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { AlertIcon, CheckIcon } from "@/components/ui/Icons";
 import { InlineNotice } from "@/components/ui/States";
-import { useCooldown } from "@/hooks/useCooldown";
+import { useCooldown, usePenaltyCooldown } from "@/hooks/useCooldown";
 import type { SubmitScanResult } from "@/lib/firebase/firestore";
-import { EXCHANGE_JSDP, PENALTY_COOLDOWN_MINUTES, maxExchangePackages } from "@/lib/scoring";
+import { COOLDOWN_MINUTES, EXCHANGE_JSDP, PENALTY_COOLDOWN_MINUTES, maxExchangePackages } from "@/lib/scoring";
 import type { BinCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -25,9 +25,10 @@ export function ResultStep({
   onAgain: () => void;
 }) {
   const cooldown = useCooldown();
-  const { breakdown, applied, pendingPoints } = result;
+  const penalty = usePenaltyCooldown();
+  const { breakdown, applied, pendingPoints, instant } = result;
   const penalized = breakdown.status === "penalized";
-  const shownPoints = penalized ? applied : pendingPoints;
+  const shownPoints = penalized ? applied : instant ? applied : pendingPoints;
   const packages = maxExchangePackages(result.balance);
 
   return (
@@ -59,7 +60,13 @@ export function ResultStep({
           {shownPoints > 0 ? "+" : ""}
           <AnimatedCounter value={shownPoints} />
           <span className="ml-2.5 text-2xl font-bold sm:ml-3 sm:text-3xl">
-            {penalized ? "poin" : pendingPoints > 0 ? "poin menunggu admin" : "poin"}
+            {penalized
+              ? "poin"
+              : instant
+                ? "poin masuk saldo"
+                : pendingPoints > 0
+                  ? "poin menunggu admin"
+                  : "poin"}
           </span>
         </p>
         <p className="mt-3 text-sm">{breakdown.tierLabel}</p>
@@ -68,12 +75,14 @@ export function ResultStep({
         ) : null}
       </div>
 
-      <InlineNotice tone={penalized ? "warning" : "info"}>
+      <InlineNotice tone={penalized ? "warning" : instant ? "success" : "info"}>
         {penalized
-          ? `Pelanggaran tercatat pada cek otomatis tahap 1. Jeda scan berikutnya diperpanjang menjadi ${PENALTY_COOLDOWN_MINUTES} menit.`
-          : pendingPoints > 0
-            ? `Cek otomatis tahap 1 selesai. Poin sebesar +${pendingPoints} baru masuk ke saldo setelah scan ini disetujui oleh admin. Jika ditolak, kamu tidak menerima poin tersebut dan bisa melihat alasannya di riwayat dashboard.`
-            : "Cek otomatis tahap 1 selesai tanpa poin karena jawaban kuis belum memenuhi syarat. Scan tetap tercatat untuk ditinjau admin."}
+          ? `Pelanggaran tercatat pada cek otomatis tahap 1. Scan berikutnya diblokir selama ${PENALTY_COOLDOWN_MINUTES} menit.`
+          : instant
+            ? `Poin sebesar +${applied} langsung masuk ke saldo akunmu. Kamu tetap bisa scan lagi sekarang tanpa jeda, dan scan berikutnya selama ${COOLDOWN_MINUTES} menit ke depan perlu verifikasi foto oleh admin terlebih dahulu.`
+            : pendingPoints > 0
+              ? `Cek otomatis tahap 1 selesai. Karena jeda mode poin instan masih berjalan atau scan dikirim tanpa foto, poin +${pendingPoints} baru masuk ke saldo setelah disetujui admin. Jika ditolak, alasannya tampil di riwayat dashboard.`
+              : "Cek otomatis tahap 1 selesai tanpa poin karena jawaban kuis belum memenuhi syarat. Scan tetap tercatat untuk ditinjau admin."}
       </InlineNotice>
 
       <dl className="fade-up grid grid-cols-2 gap-2.5 text-sm sm:gap-3" style={{ ["--delay" as string]: "300ms" }}>
@@ -84,9 +93,9 @@ export function ResultStep({
           </dd>
         </div>
         <div className="rounded-plate border-2 border-rule bg-surface p-3.5 sm:p-4">
-          <dt className="text-muted">Scan berikutnya</dt>
+          <dt className="text-muted">{penalty.active ? "Scan dibuka lagi" : "Mode poin instan"}</dt>
           <dd className="mt-1 font-display text-4xl font-extrabold leading-none tabular-nums text-ink sm:text-5xl">
-            {cooldown.active ? cooldown.label : "Siap"}
+            {penalty.active ? penalty.label : cooldown.active ? cooldown.label : "Siap"}
           </dd>
         </div>
       </dl>
@@ -110,8 +119,8 @@ export function ResultStep({
         <Link href="/dashboard" className={buttonClasses("primary", "lg", "w-full sm:w-auto")}>
           Lihat dashboard
         </Link>
-        <Button variant="outline" size="lg" onClick={onAgain} disabled={cooldown.active}>
-          {cooldown.active ? "Scan lagi setelah jeda" : "Scan lagi"}
+        <Button variant="outline" size="lg" onClick={onAgain} disabled={penalty.active}>
+          {penalty.active ? "Scan lagi setelah penalti" : "Scan lagi"}
         </Button>
       </div>
     </div>

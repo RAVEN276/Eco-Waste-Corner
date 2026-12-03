@@ -4,6 +4,7 @@ import { CountUp } from "@/components/ui/CountUp";
 import { ExchangeRate } from "@/components/ui/ExchangeRate";
 import { BIN_LIST } from "@/lib/data/bins";
 import {
+  AUTO_PENALTY_REASONS,
   BASE_POINTS,
   COOLDOWN_MINUTES,
   EXCHANGE_JSDP,
@@ -24,8 +25,8 @@ const STEPS = [
   { title: "Kuis kilat", text: "Jawab 2 pertanyaan acak tentang jenis tong itu." },
   { title: "Foto bukti", text: "Foto sampah yang dibuang langsung dengan kamera, lalu pilih jenis sampahnya." },
   {
-    title: "Tinjauan admin dan poin masuk",
-    text: `Cek otomatis tahap 1 menghitung poin, lalu poin baru masuk ke saldo setelah disetujui admin di tahap 2. Jeda scan berikutnya ${COOLDOWN_MINUTES} menit (${PENALTY_COOLDOWN_MINUTES} menit jika terjadi pelanggaran).`,
+    title: "Poin instan atau verifikasi admin",
+    text: `Scan pertama (atau setelah jeda ${COOLDOWN_MINUTES} menit selesai) dengan foto bukti langsung memasukkan poin ke saldo. Scan lagi selama masa jeda ${COOLDOWN_MINUTES} menit tetap diperbolehkan tanpa menunggu, dan poinnya masuk setelah foto diverifikasi admin.`,
   },
   {
     title: "Tukar jadi JSDP",
@@ -118,7 +119,7 @@ export function PointRules() {
           <div>
             <h3 className="text-3xl">Pengurangan poin otomatis</h3>
             <ul className="mt-3 space-y-2 text-sm">
-              {(Object.keys(PENALTY_POINTS) as (keyof typeof PENALTY_POINTS)[]).map((key) => (
+              {AUTO_PENALTY_REASONS.map((key) => (
                 <li
                   key={key}
                   className="flex items-start gap-3 rounded-plate bg-brick-soft px-4 py-3 text-brick-ink"
@@ -131,7 +132,7 @@ export function PointRules() {
               ))}
             </ul>
             <p className="mt-3 text-sm text-mist">
-              Saldo poin tidak pernah turun di bawah 0, dan pelanggaran memperpanjang jeda scan menjadi{" "}
+              Saldo poin tidak pernah turun di bawah 0, dan pelanggaran otomatis memblokir scan selama{" "}
               {PENALTY_COOLDOWN_MINUTES} menit.
             </p>
           </div>

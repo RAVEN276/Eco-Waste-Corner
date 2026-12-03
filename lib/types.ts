@@ -14,8 +14,10 @@ export interface UserProfile {
   /** JSDP points. Graduation requirement, only grows through an exchange. */
   poinJSDP: number;
   totalScan: number;
-  /** Epoch millis. Scanning is blocked until this moment. */
+  /** Epoch millis. Jeda mode poin instan; scan di masa ini tetap diizinkan dengan verifikasi admin. */
   cooldownUntil: number | null;
+  /** Epoch millis. Jeda blokir scan akibat pelanggaran otomatis atau penalti dari admin. */
+  penaltyUntil?: number | null;
   /** Catatan penalti dari admin, ditampilkan ke pengguna di dashboard dan scan. */
   penaltyNote?: string | null;
   penaltyUpdatedAt?: number | null;
@@ -74,7 +76,7 @@ export interface QuizAnswerRecord {
 
 export type ReviewDecision = "approved" | "rejected";
 
-/** Keputusan admin atas satu scan. Hanya mencatat tinjauan: tidak mengubah poin pengguna. */
+/** Keputusan admin atas satu scan. Status disetujui menambah poin pengguna ke saldo bila belum masuk. */
 export interface ScanReview {
   status: ReviewDecision;
   note: string;

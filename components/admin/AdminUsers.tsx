@@ -7,6 +7,7 @@ import { RefreshIcon } from "@/components/ui/Icons";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import type { AdminStatus } from "@/hooks/useAdminScans";
 import type { PenaltyCooldownUpdate } from "@/lib/firebase/firestore";
+import { isPenaltyBlocked } from "@/lib/scoring";
 import type { UserProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -50,8 +51,7 @@ export function AdminUsers({
     return () => window.clearInterval(id);
   }, []);
 
-  const isPenalized = (user: UserProfile) =>
-    now !== null && user.cooldownUntil !== null && user.cooldownUntil > now;
+  const isPenalized = (user: UserProfile) => now !== null && isPenaltyBlocked(user, now);
 
   const counts = useMemo(() => {
     let active = 0;
@@ -60,7 +60,7 @@ export function AdminUsers({
     for (const u of users) {
       if (u.disabled) disabled += 1;
       else active += 1;
-      if (u.cooldownUntil !== null && now !== null && u.cooldownUntil > now) penalized += 1;
+      if (now !== null && isPenaltyBlocked(u, now)) penalized += 1;
     }
     return { all: users.length, active, penalized, disabled };
   }, [users, now]);
@@ -70,7 +70,7 @@ export function AdminUsers({
     return users.filter((u) => {
       if (filter === "active" && u.disabled) return false;
       if (filter === "disabled" && !u.disabled) return false;
-      if (filter === "penalized" && !(now !== null && u.cooldownUntil !== null && u.cooldownUntil > now)) {
+      if (filter === "penalized" && !(now !== null && isPenaltyBlocked(u, now))) {
         return false;
       }
       if (!needle) return true;

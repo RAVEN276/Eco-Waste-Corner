@@ -23,7 +23,7 @@ const ResultStep = dynamic(
   () => import("@/components/scan/ResultStep").then((mod) => mod.ResultStep),
   { loading: () => <LoadingState label="Menyiapkan hasil scan" className="py-12" /> },
 );
-import { useCooldown } from "@/hooks/useCooldown";
+import { useCooldown, usePenaltyCooldown } from "@/hooks/useCooldown";
 import { useLocations, useQuizBank } from "@/hooks/useRemoteList";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { useStepHistory } from "@/hooks/useStepHistory";
@@ -48,6 +48,7 @@ export function ScanFlow() {
   const profileError = useUserStore((s) => s.error);
   const retryProfile = useUserStore((s) => s.retryProfile);
   const cooldown = useCooldown();
+  const penalty = usePenaltyCooldown();
   const locations = useLocations();
   const quiz = useQuizBank();
 
@@ -133,7 +134,7 @@ export function ScanFlow() {
   const location = locations.items.find((l) => l.locationId === target?.locationId) ?? null;
 
   const startQuiz = () => {
-    if (!category || !location || cooldown.active || quiz.status === "loading") return;
+    if (!category || !location || penalty.active || quiz.status === "loading") return;
     setQuestions(pickQuestions(quiz.items, category));
     setQuizCorrect(0);
     setQuizAnswers([]);
@@ -205,10 +206,33 @@ export function ScanFlow() {
       </div>
 
       <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8 md:py-10">
-      {cooldown.active && step !== "result" ? (
+      {penalty.active && step !== "result" ? (
         <div
           role="status"
-          className="fade-up flex items-start gap-3 rounded-plate border-2 border-line bg-kertas-soft px-4 py-3 sm:gap-4"
+          className="fade-up flex items-start gap-3 rounded-plate border-2 border-brick-text bg-brick-soft px-4 py-3 text-brick-ink sm:gap-4"
+        >
+          <span
+            aria-hidden="true"
+            className="shrink-0 font-display text-4xl font-extrabold leading-none tabular-nums sm:text-5xl"
+          >
+            {penalty.label}
+          </span>
+          <div className="min-w-0 text-sm">
+            <p>
+              <strong className="sr-only">Jeda blokir penalti {penalty.label}. </strong>
+              {profile.penaltyNote
+                ? "Akunmu sedang dikenai jeda penalti oleh admin. Scan dibuka lagi setelah hitung mundur selesai."
+                : `Jeda blokir penalti ${PENALTY_COOLDOWN_MINUTES} menit aktif karena pelanggaran otomatis. Scan dibuka lagi setelah hitung mundur selesai.`}
+            </p>
+            {profile.penaltyNote ? (
+              <p className="mt-1.5 break-words font-bold">Catatan admin: {profile.penaltyNote}</p>
+            ) : null}
+          </div>
+        </div>
+      ) : cooldown.active && step !== "result" ? (
+        <div
+          role="status"
+          className="fade-up flex items-start gap-3 rounded-plate border-2 border-line bg-cobalt-soft px-4 py-3 text-ink sm:gap-4"
         >
           <span
             aria-hidden="true"
@@ -218,14 +242,10 @@ export function ScanFlow() {
           </span>
           <div className="min-w-0 text-sm">
             <p>
-              <strong className="sr-only">Jeda scan {cooldown.label}. </strong>
-              {profile.penaltyNote
-                ? "Akunmu sedang dikenai waktu penalti oleh admin. Scan dibuka lagi setelah hitung mundur selesai."
-                : `Jeda ${COOLDOWN_MINUTES} menit untuk scan biasa (${PENALTY_COOLDOWN_MINUTES} menit bila ada pelanggaran). Kamu bisa menyiapkan pilihan sambil menunggu.`}
+              <strong className="sr-only">Jeda mode poin instan {cooldown.label}. </strong>
+              Mode poin instan aktif lagi setelah {cooldown.label} (jeda {COOLDOWN_MINUTES} menit). Kamu tetap bisa
+              scan sekarang tanpa menunggu, dan poinnya akan masuk setelah foto diverifikasi admin.
             </p>
-            {profile.penaltyNote ? (
-              <p className="mt-1.5 break-words font-bold text-brick-ink">Catatan admin: {profile.penaltyNote}</p>
-            ) : null}
           </div>
         </div>
       ) : null}
@@ -260,7 +280,7 @@ export function ScanFlow() {
                 onTarget={setTarget}
                 initialNotice={linkNotice}
                 onStart={startQuiz}
-                blocked={cooldown.active}
+                blocked={penalty.active}
                 quizLoading={quiz.status === "loading"}
                 quizNotice={quizNotice}
               />

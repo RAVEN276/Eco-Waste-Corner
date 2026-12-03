@@ -112,7 +112,9 @@ export function ScanStep({
           </div>
 
           {blocked ? (
-            <InlineNotice tone="warning">Scan baru bisa dimulai setelah jeda selesai. Hitung mundur ada di atas.</InlineNotice>
+            <InlineNotice tone="error">
+              Scan diblokir sementara hingga jeda penalti selesai. Hitung mundur ada di atas.
+            </InlineNotice>
           ) : null}
 
           {quizNotice ? <InlineNotice tone="warning">{quizNotice}</InlineNotice> : null}

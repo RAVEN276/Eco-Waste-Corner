@@ -1,4 +1,4 @@
-import type { BinCategory, PenaltyReason, ScanStatus } from "@/lib/types";
+import type { BinCategory, PenaltyReason, ScanStatus, UserProfile } from "@/lib/types";
 
 export const COOLDOWN_MINUTES = 5;
 export const COOLDOWN_MS = COOLDOWN_MINUTES * 60 * 1000;
@@ -40,6 +40,12 @@ export const PENALTY_POINTS: Record<PenaltyReason, number> = {
   duplicate_photo: 3,
   cooldown_violation: 2,
 };
+
+/** Penanda reviewer pada scan instan yang langsung masuk saldo tanpa antre admin. */
+export const INSTANT_REVIEWER = "Sistem (scan instan)";
+
+/** Pelanggaran otomatis yang aktif pada alur scan saat ini (cooldown_violation dipertahankan untuk riwayat lama). */
+export const AUTO_PENALTY_REASONS: PenaltyReason[] = ["item_mismatch", "duplicate_photo"];
 
 export const PENALTY_LABEL: Record<PenaltyReason, string> = {
   item_mismatch: "Sampah yang dilaporkan tidak sesuai dengan slot yang dipindai",
@@ -138,6 +144,24 @@ export function applyToBalance(current: number, net: number): { balance: number;
 
 export function isCoolingDown(cooldownUntil: number | null, now: number): boolean {
   return cooldownUntil !== null && cooldownUntil > now;
+}
+
+export function getPenaltyDeadline(
+  profile: Pick<UserProfile, "penaltyUntil" | "cooldownUntil" | "penaltyNote"> | null | undefined,
+): number | null {
+  if (!profile) return null;
+  if (profile.penaltyUntil !== undefined && profile.penaltyUntil !== null) {
+    return profile.penaltyUntil;
+  }
+  return profile.penaltyNote ? profile.cooldownUntil : null;
+}
+
+export function isPenaltyBlocked(
+  profile: Pick<UserProfile, "penaltyUntil" | "cooldownUntil" | "penaltyNote"> | null | undefined,
+  now: number,
+): boolean {
+  const until = getPenaltyDeadline(profile);
+  return until !== null && until > now;
 }
 
 export const SCORE_TABLE_ROWS: { quiz: string; photo: string; points: string }[] = [

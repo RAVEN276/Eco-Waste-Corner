@@ -7,7 +7,7 @@ import { PointsCard } from "@/components/dashboard/PointsCard";
 import { ProfileCard } from "@/components/dashboard/ProfileCard";
 import { Button } from "@/components/ui/Button";
 import { ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
-import { useCooldown } from "@/hooks/useCooldown";
+import { usePenaltyCooldown } from "@/hooks/useCooldown";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { formatDateTime } from "@/lib/utils";
 import { useUserStore } from "@/store/useUserStore";
@@ -19,7 +19,7 @@ export default function DashboardPage() {
   const isAdmin = useUserStore((s) => s.isAdmin);
   const error = useUserStore((s) => s.error);
   const retryProfile = useUserStore((s) => s.retryProfile);
-  const cooldown = useCooldown();
+  const penalty = usePenaltyCooldown();
 
   if (authStatus === "initializing" || authStatus === "unauthenticated") {
     return (
@@ -77,10 +77,10 @@ export default function DashboardPage() {
       </div>
 
       {profile.penaltyNote ? (
-        <InlineNotice tone={cooldown.active ? "error" : "warning"}>
+        <InlineNotice tone={penalty.active ? "error" : "warning"}>
           <p className="font-bold">
-            {cooldown.active
-              ? `Akun sedang dalam jeda penalti (${cooldown.label} tersisa)`
+            {penalty.active
+              ? `Akun sedang dalam jeda penalti (${penalty.label} tersisa)`
               : "Catatan penalti dari admin"}
             {profile.penaltyUpdatedAt ? ` · ${formatDateTime(profile.penaltyUpdatedAt)}` : ""}
           </p>

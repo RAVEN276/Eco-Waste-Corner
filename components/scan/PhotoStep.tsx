@@ -249,7 +249,7 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
                   disabled={submitting || blockedTries > 0}
                   onChange={(event) => handleSkipPhotoChange(event.target.checked)}
                 />
-                Saya tidak bisa mengambil foto (hanya {NO_PHOTO_QUIZ_FULL_POINTS} poin jika kuis benar semua)
+                Saya tidak bisa mengambil foto (hanya {NO_PHOTO_QUIZ_FULL_POINTS} poin jika kuis benar semua, perlu verifikasi admin)
               </label>
               {blockedTries > 0 ? (
                 <p className="text-sm text-muted">Pilihan tanpa foto tidak tersedia setelah foto tidak sesuai tong.</p>

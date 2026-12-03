@@ -14,6 +14,8 @@ interface UserState {
   poinJSDP: number;
   /** Mirrors `profile.cooldownUntil`, epoch millis. */
   cooldownUntil: number | null;
+  /** Mirrors `profile.penaltyUntil`, epoch millis. */
+  penaltyUntil: number | null;
   photoURL: string | null;
   /** Akun ini admin: masuk lewat Google dan emailnya terverifikasi. Hanya untuk tampilan, aturan Firestore yang melindungi data. */
   isAdmin: boolean;
@@ -41,6 +43,7 @@ export const useUserStore = create<UserState>((set) => ({
   poin: 0,
   poinJSDP: 0,
   cooldownUntil: null,
+  penaltyUntil: null,
   photoURL: null,
   isAdmin: false,
   error: null,
@@ -57,6 +60,7 @@ export const useUserStore = create<UserState>((set) => ({
       poin: 0,
       poinJSDP: 0,
       cooldownUntil: null,
+      penaltyUntil: null,
       photoURL: null,
       isAdmin: false,
     }),
@@ -70,6 +74,7 @@ export const useUserStore = create<UserState>((set) => ({
       poin: profile.poin,
       poinJSDP: profile.poinJSDP,
       cooldownUntil: profile.cooldownUntil,
+      penaltyUntil: profile.penaltyUntil ?? null,
       error: null,
     }),
   setError: (message) => set({ error: message, profileStatus: "error" }),

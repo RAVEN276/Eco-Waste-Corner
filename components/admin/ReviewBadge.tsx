@@ -1,3 +1,6 @@
+import { INSTANT_REVIEWER } from "@/lib/scoring";
+import type { ScanRecord } from "@/lib/types";
+
 import { CheckIcon, ClockIcon, CloseIcon } from "@/components/ui/Icons";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +17,13 @@ export const USER_REVIEW_LABELS: Record<ReviewState, string> = {
   approved: "Disetujui admin",
   rejected: "Ditolak admin",
 };
+
+export function userReviewLabelsFor(scan: Pick<ScanRecord, "review">): Partial<Record<ReviewState, string>> {
+  if (scan.review?.status === "approved" && scan.review.reviewedBy === INSTANT_REVIEWER) {
+    return { ...USER_REVIEW_LABELS, approved: "Disetujui otomatis (instan)" };
+  }
+  return USER_REVIEW_LABELS;
+}
 
 /** Keadaan tinjauan sebuah scan. Dibawa oleh kata dan ikon, tidak oleh warna saja. */
 export function ReviewBadge({

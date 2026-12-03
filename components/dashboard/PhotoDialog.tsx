@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ReviewBadge, USER_REVIEW_LABELS } from "@/components/admin/ReviewBadge";
+import { ReviewBadge, userReviewLabelsFor } from "@/components/admin/ReviewBadge";
 import { reviewState } from "@/components/admin/adminLabels";
 import { ReviewNote } from "@/components/dashboard/ReviewNote";
 import { Dialog } from "@/components/ui/Dialog";
@@ -66,7 +66,7 @@ function PhotoContent({ scan }: { scan: ScanRecord }) {
           {formatDateTime(scan.timestamp)}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <ReviewBadge state={reviewState(scan)} labels={USER_REVIEW_LABELS} />
+          <ReviewBadge state={reviewState(scan)} labels={userReviewLabelsFor(scan)} />
           {scan.review?.reviewedAt ? (
             <span className="text-xs text-muted">{formatDateTime(scan.review.reviewedAt)}</span>
           ) : null}
