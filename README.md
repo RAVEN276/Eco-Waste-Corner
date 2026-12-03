@@ -126,14 +126,15 @@ Perhitungan poin didefinisikan terpusat di [lib/scoring.ts](file:///D:/test/Pers
 
 | Hasil Kuis | Foto Bukti | Perhitungan Poin |
 | :--- | :--- | :--- |
-| Semua benar | Ada | Poin dasar + `2` |
-| Semua benar | Tidak ada | `1` |
-| Separuh benar | Ada | Setengah poin dasar (dibulatkan ke atas) |
-| Lainnya | Apa pun | `0` |
+| `2` benar | Ada | Poin dasar + `2` |
+| `1` benar | Ada | Poin dasar + `1` |
+| `0` benar | Ada | Poin dasar (`3` / `5` / `2`) |
+| Minimal `1` benar | Tidak ada | `1` |
+| Salah semua | Tidak ada | `0` |
 
 - **Poin dasar kategori tong**: Organik `3`, Plastik/Kertas `5`, Residu `2`.
-- **Penalti otomatis**: sampah tidak cocok dengan kategori tong (`-3`), foto duplikat terdeteksi via SHA-256 (`-3`), atau mengirim scan saat masa jeda masih berjalan (`-2`). Saldo tidak pernah turun di bawah `0`.
-- **Jeda antar scan (cooldown)**: `5 menit` untuk scan normal, dan `15 menit` apabila terjadi pelanggaran.
+- **Penalti otomatis**: sampah tidak cocok dengan kategori tong (`-3`) atau foto duplikat terdeteksi via SHA-256 (`-3`). Saldo tidak pernah turun di bawah `0`.
+- **Mode instan dan verifikasi admin**: scan dengan foto saat jeda `5 menit` tidak aktif langsung masuk saldo; scan berikutnya di dalam masa `5 menit` atau scan tanpa foto tetap diizinkan dan menunggu persetujuan admin. Pelanggaran otomatis memblokir scan selama `15 menit`.
 
 ### Kurs Penukaran Poin JSDP
 

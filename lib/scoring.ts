@@ -12,7 +12,10 @@ export const BASE_POINTS: Record<BinCategory, number> = {
   residu: 2,
 };
 
-/** Extra points when the quiz is fully correct and a photo proof is attached. */
+/** Bonus points per correct quiz answer when a proof photo is attached (max 2 questions = +2). */
+export const QUIZ_POINT_PER_CORRECT = 1;
+
+/** Maximum extra points when all quiz questions are correct and a photo proof is attached. */
 export const FULL_PROOF_BONUS = 2;
 
 /** Points awarded when the quiz is fully correct without a proof photo. */
@@ -75,35 +78,36 @@ export interface ScoreBreakdown {
 }
 
 /**
- * Tiered scoring:
- *  - quiz fully correct + photo     -> base + bonus
- *  - quiz fully correct, no photo   -> NO_PHOTO_QUIZ_FULL_POINTS (1)
- *  - quiz half correct + photo      -> half of base (rounded up)
- *  - anything else                  -> 0
+ * Scoring:
+ *  - with photo: fixed base points + QUIZ_POINT_PER_CORRECT per correct answer (capped at FULL_PROOF_BONUS)
+ *  - no photo + at least 1 quiz right: NO_PHOTO_QUIZ_FULL_POINTS (1)
+ *  - no photo + 0 quiz right: 0
  * A detected violation zeroes the earned points and deducts the penalty.
  */
 export function calculateScore(input: ScoreInput): ScoreBreakdown {
   const base = BASE_POINTS[input.category];
-  const ratio = input.quizTotal > 0 ? input.quizCorrect / input.quizTotal : 0;
-  const quizFull = ratio === 1;
-  const quizHalf = ratio >= 0.5 && ratio < 1;
+  const correct = input.quizTotal > 0 ? Math.max(0, Math.min(input.quizCorrect, input.quizTotal)) : 0;
+  const quizFull = input.quizTotal > 0 && correct === input.quizTotal;
 
   let earned = 0;
   let tier: ScoreBreakdown["tier"] = "nol";
-  let tierLabel = "Kuis belum benar, poin tidak diberikan";
+  let tierLabel = "Kuis belum benar tanpa foto bukti, poin tidak diberikan";
 
-  if (quizFull && input.hasPhoto) {
-    earned = base + FULL_PROOF_BONUS;
-    tier = "penuh";
-    tierLabel = "Kuis benar semua dengan foto bukti";
-  } else if (quizFull) {
+  if (input.hasPhoto) {
+    const quizBonus = Math.min(FULL_PROOF_BONUS, correct * QUIZ_POINT_PER_CORRECT);
+    earned = base + quizBonus;
+    tier = quizFull ? "penuh" : "sebagian";
+    if (quizBonus === 0) {
+      tierLabel = "Foto bukti valid (poin dasar tanpa bonus kuis)";
+    } else if (quizFull) {
+      tierLabel = `Kuis benar semua dengan foto bukti (+${quizBonus} bonus kuis)`;
+    } else {
+      tierLabel = `Foto bukti valid dengan ${correct} jawaban kuis benar (+${quizBonus} bonus kuis)`;
+    }
+  } else if (correct > 0) {
     earned = NO_PHOTO_QUIZ_FULL_POINTS;
     tier = "sebagian";
-    tierLabel = "Kuis benar semua tanpa foto bukti";
-  } else if (quizHalf && input.hasPhoto) {
-    earned = Math.ceil(base / 2);
-    tier = "sebagian";
-    tierLabel = "Kuis separuh benar dengan foto bukti";
+    tierLabel = quizFull ? "Kuis benar semua tanpa foto bukti" : "Minimal satu jawaban kuis benar tanpa foto bukti";
   }
 
   let penalty: PenaltyReason | null = null;
@@ -165,9 +169,9 @@ export function isPenaltyBlocked(
 }
 
 export const SCORE_TABLE_ROWS: { quiz: string; photo: string; points: string }[] = [
-  { quiz: "Semua benar", photo: "Ada foto", points: `Poin dasar + ${FULL_PROOF_BONUS}` },
-  { quiz: "Semua benar", photo: "Tanpa foto", points: `${NO_PHOTO_QUIZ_FULL_POINTS}` },
-  { quiz: "Separuh benar", photo: "Ada foto", points: "Setengah poin dasar" },
-  { quiz: "Separuh benar", photo: "Tanpa foto", points: "0" },
-  { quiz: "Salah semua", photo: "Apa pun", points: "0" },
+  { quiz: "2 benar", photo: "Ada foto", points: `Poin dasar + ${2 * QUIZ_POINT_PER_CORRECT}` },
+  { quiz: "1 benar", photo: "Ada foto", points: `Poin dasar + ${QUIZ_POINT_PER_CORRECT}` },
+  { quiz: "0 benar", photo: "Ada foto", points: "Poin dasar" },
+  { quiz: "Minimal 1 benar", photo: "Tanpa foto", points: `${NO_PHOTO_QUIZ_FULL_POINTS}` },
+  { quiz: "Salah semua", photo: "Tanpa foto", points: "0" },
 ];

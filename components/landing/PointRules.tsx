@@ -9,10 +9,10 @@ import {
   COOLDOWN_MINUTES,
   EXCHANGE_JSDP,
   EXCHANGE_POIN,
-  FULL_PROOF_BONUS,
   PENALTY_COOLDOWN_MINUTES,
   PENALTY_LABEL,
   PENALTY_POINTS,
+  QUIZ_POINT_PER_CORRECT,
   SCORE_TABLE_ROWS,
 } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,10 @@ const STEPS = [
     title: "Pindai QR",
     text: "Pindai QR yang tertempel di tong. Lokasi dan jenis tong (Organik, Plastik/Kertas, atau Residu) terbaca otomatis.",
   },
-  { title: "Kuis kilat", text: "Jawab 2 pertanyaan acak tentang jenis tong itu." },
+  {
+    title: "Kuis kilat",
+    text: `Jawab 2 pertanyaan acak tentang jenis tong itu. Setiap jawaban benar menambah +${QUIZ_POINT_PER_CORRECT} poin pada scan berfoto (maksimal +${2 * QUIZ_POINT_PER_CORRECT} poin).`,
+  },
   { title: "Foto bukti", text: "Foto sampah yang dibuang langsung dengan kamera, lalu pilih jenis sampahnya." },
   {
     title: "Poin instan atau verifikasi admin",
@@ -89,7 +92,7 @@ export function PointRules() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <caption className="pb-3 text-left font-display text-3xl font-extrabold">
-                Poin berjenjang (bonus foto lengkap: +{FULL_PROOF_BONUS})
+                Perolehan poin (poin dasar + {QUIZ_POINT_PER_CORRECT} per jawaban kuis benar)
               </caption>
               <thead>
                 <tr className="border-b-2 border-white text-mist">

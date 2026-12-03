@@ -1,5 +1,6 @@
 import type { InferenceSession } from "onnxruntime-web/wasm";
 import { isBinCategory } from "@/lib/data/bins";
+import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase/config";
 import type { BinCategory, MlSuggestion } from "@/lib/types";
 
 export const ML_MODEL_VERSION = "sampah-v3";
@@ -13,6 +14,15 @@ export const BLOCK_THRESHOLD = 0.7;
 export const MAX_BLOCKED_TRIES = 50;
 
 export type BinVerdict = "match" | "block" | "warn" | "unsure";
+
+export interface GuessResult extends Omit<MlSuggestion, "accepted" | "blockedTries"> {
+  source: "local" | "gemini";
+  detectedItem?: string | null;
+  reason?: string | null;
+}
+
+const GEMINI_MAX_SIDE_PX = 640;
+const GEMINI_JPEG_QUALITY = 0.72;
 
 const CLASS_TO_ITEM: Record<string, string> = {
   "botol-plastik": "botol-plastik",
@@ -89,12 +99,7 @@ async function toInput(model: LoadedModel, photo: Blob) {
   }
 }
 
-/**
- * Menebak jenis sampah di foto. Hasil `suggested` true hanya bila kelasnya punya padanan barang
- * dan keyakinannya di atas SUGGEST_THRESHOLD. `binId` adalah tong untuk kelas itu (null bila tidak
- * punya tong), tanpa melihat keyakinan. Melempar galat bila model atau foto gagal diproses.
- */
-export async function guessWasteItem(photo: Blob): Promise<Omit<MlSuggestion, "accepted" | "blockedTries">> {
+async function guessLocal(photo: Blob): Promise<GuessResult> {
   const model = await loadModel();
   const input = await toInput(model, photo);
   const start = performance.now();
@@ -113,6 +118,7 @@ export async function guessWasteItem(photo: Blob): Promise<Omit<MlSuggestion, "a
   const bin = model.labels.bin_of?.[classId];
   const binId: BinCategory | null = isBinCategory(bin) ? bin : null;
   return {
+    source: "local",
     classId,
     confidence: Math.round(confidence * 1000) / 1000,
     itemId,
@@ -122,6 +128,110 @@ export async function guessWasteItem(photo: Blob): Promise<Omit<MlSuggestion, "a
     loadMs: Math.round(model.loadMs),
     inferMs: Math.round(inferMs),
   };
+}
+
+/** Mengecilkan foto menjadi JPEG ringan sebelum dikirim ke API Gemini. */
+async function prepareGeminiImage(photo: Blob): Promise<string> {
+  const bitmap = await createImageBitmap(photo, { imageOrientation: "from-image" });
+  try {
+    const scale = Math.min(1, GEMINI_MAX_SIDE_PX / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas tidak tersedia");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", GEMINI_JPEG_QUALITY);
+    const comma = dataUrl.indexOf(",");
+    if (comma < 0) throw new Error("Gagal membaca gambar JPEG");
+    return dataUrl.slice(comma + 1);
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function guessWithGemini(photo: Blob, expectedBin?: BinCategory): Promise<GuessResult> {
+  const start = performance.now();
+  const [imageBase64, idToken] = await Promise.all([
+    prepareGeminiImage(photo),
+    isFirebaseConfigured ? getFirebaseAuth().currentUser?.getIdToken().catch(() => null) : Promise.resolve(null),
+  ]);
+
+  const response = await fetch("/api/classify-waste", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+    },
+    body: JSON.stringify({
+      imageBase64,
+      mimeType: "image/jpeg",
+      ...(expectedBin ? { scannedBin: expectedBin } : {}),
+    }),
+    signal: AbortSignal.timeout(14_000),
+  });
+  if (!response.ok) {
+    throw new Error(`Gemini API mengembalikan status ${response.status}`);
+  }
+
+  const data = (await response.json()) as {
+    classId?: string;
+    confidence?: number;
+    itemId?: string | null;
+    binId?: string | null;
+    modelVersion?: string;
+    detectedItem?: string | null;
+    reason?: string | null;
+  };
+  const confidence = typeof data.confidence === "number" ? Math.round(data.confidence * 1000) / 1000 : 0;
+  const itemId = typeof data.itemId === "string" ? data.itemId : null;
+  const binId: BinCategory | null = isBinCategory(data.binId) ? data.binId : null;
+
+  return {
+    source: "gemini",
+    classId: typeof data.classId === "string" && data.classId ? data.classId.slice(0, 32) : "lainnya",
+    confidence,
+    itemId,
+    binId,
+    suggested: itemId !== null && confidence >= SUGGEST_THRESHOLD,
+    modelVersion: typeof data.modelVersion === "string" && data.modelVersion ? data.modelVersion.slice(0, 32) : "gemini-2.5-flash",
+    loadMs: 0,
+    inferMs: Math.round(performance.now() - start),
+    detectedItem: typeof data.detectedItem === "string" ? data.detectedItem : null,
+    reason: typeof data.reason === "string" ? data.reason : null,
+  };
+}
+
+/**
+ * Menebak jenis sampah di foto memakai model ONNX lokal dulu, lalu jatuh ke Gemini API bila model
+ * lokal gagal dimuat, belum yakin (di bawah SUGGEST_THRESHOLD atau tanpa tong), atau hasilnya masih
+ * meragukan terhadap tong yang dipindai (`expectedBin`).
+ */
+export async function guessWasteItem(photo: Blob, expectedBin?: BinCategory): Promise<GuessResult> {
+  let local: GuessResult | null = null;
+  let localError: unknown = null;
+
+  try {
+    local = await guessLocal(photo);
+    const localConfidentMatch =
+      local.binId !== null &&
+      local.confidence >= SUGGEST_THRESHOLD &&
+      (!expectedBin || local.binId === expectedBin || local.confidence >= BLOCK_THRESHOLD);
+    if (localConfidentMatch) {
+      return local;
+    }
+  } catch (err) {
+    localError = err;
+  }
+
+  try {
+    return await guessWithGemini(photo, expectedBin);
+  } catch (geminiError) {
+    if (local) return local;
+    throw localError ?? geminiError;
+  }
 }
 
 /** Menilai tebakan terhadap tong yang dipindai: sesuai, tidak sesuai sampai kirim ditahan, sekadar pengingat, atau belum yakin. */

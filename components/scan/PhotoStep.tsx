@@ -8,7 +8,7 @@ import { InlineNotice, Spinner } from "@/components/ui/States";
 import { usePageVisible } from "@/hooks/usePageVisible";
 import { BINS } from "@/lib/data/bins";
 import { SCAN_ITEMS, findWasteItem } from "@/lib/data/items";
-import { MAX_BLOCKED_TRIES, binVerdict, guessWasteItem } from "@/lib/ml/classify";
+import { MAX_BLOCKED_TRIES, binVerdict, guessWasteItem, type GuessResult } from "@/lib/ml/classify";
 import { validatePhoto } from "@/lib/photo";
 import { NO_PHOTO_QUIZ_FULL_POINTS } from "@/lib/scoring";
 import type { BinCategory, MlSuggestion } from "@/lib/types";
@@ -26,7 +26,7 @@ interface PhotoStepProps {
 type Guess =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "done"; result: Omit<MlSuggestion, "accepted" | "blockedTries"> }
+  | { status: "done"; result: GuessResult }
   | { status: "error" };
 
 export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepProps) {
@@ -83,7 +83,7 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
     if (autoPickedRef.current) chooseItem("", false);
     setGuess({ status: "loading" });
     guessStartedAt.current = startedAt;
-    guessWasteItem(file)
+    guessWasteItem(file, category)
       .then((result) => {
         if (token !== guessToken.current) return;
         setGuess({ status: "done", result });
@@ -126,6 +126,7 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
   };
 
   const handleSkipPhotoChange = (checked: boolean) => {
+    if (checked && (photo || blockedTries > 0)) return;
     setSkipPhoto(checked);
     if (!checked) return;
     setCameraOpen(false);
@@ -133,6 +134,8 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
     resetSelectedPhoto();
     if (autoPickedRef.current) chooseItem("", false);
   };
+
+  const skipPhotoDisabled = submitting || blockedTries > 0 || Boolean(photo);
 
   const blocked =
     Boolean(photo) && !skipPhoto && guess.status === "done" && binVerdict(guess.result, category) === "block";
@@ -153,9 +156,21 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
     }
     setItemError(null);
     const usePhoto = skipPhoto ? null : photo;
+    // Hanya kirim field MlSuggestion yang diizinkan aturan Firestore.
     const mlSuggestion =
       usePhoto && guess.status === "done"
-        ? { ...guess.result, accepted: guess.result.suggested && guess.result.itemId === itemId, blockedTries }
+        ? {
+            classId: guess.result.classId,
+            confidence: guess.result.confidence,
+            itemId: guess.result.itemId,
+            binId: guess.result.binId,
+            suggested: guess.result.suggested,
+            accepted: guess.result.suggested && guess.result.itemId === itemId,
+            modelVersion: guess.result.modelVersion,
+            loadMs: guess.result.loadMs,
+            inferMs: guess.result.inferMs,
+            blockedTries,
+          }
         : null;
     onSubmit({ photo: usePhoto, itemId, mlSuggestion });
   };
@@ -241,18 +256,25 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
               <Button variant="outline" onClick={handleOpenCamera} disabled={submitting || skipPhoto}>
                 {photo ? "Foto ulang" : "Buka kamera"}
               </Button>
-              <label className={cn("flex min-h-11 items-center gap-2.5 text-sm", blockedTries > 0 && "text-muted")}>
+              <label
+                className={cn(
+                  "flex min-h-11 items-center gap-2.5 text-sm",
+                  skipPhotoDisabled ? "cursor-not-allowed text-muted" : "cursor-pointer",
+                )}
+              >
                 <input
                   type="checkbox"
                   className="size-5 accent-link"
                   checked={skipPhoto}
-                  disabled={submitting || blockedTries > 0}
+                  disabled={skipPhotoDisabled}
                   onChange={(event) => handleSkipPhotoChange(event.target.checked)}
                 />
-                Saya tidak bisa mengambil foto (hanya {NO_PHOTO_QUIZ_FULL_POINTS} poin jika kuis benar semua, perlu verifikasi admin)
+                Saya tidak bisa mengambil foto (hanya {NO_PHOTO_QUIZ_FULL_POINTS} poin jika minimal 1 kuis benar, perlu verifikasi admin)
               </label>
               {blockedTries > 0 ? (
                 <p className="text-sm text-muted">Pilihan tanpa foto tidak tersedia setelah foto tidak sesuai tong.</p>
+              ) : photo ? (
+                <p className="text-sm text-muted">Pilihan tanpa foto dinonaktifkan karena foto bukti sudah diambil.</p>
               ) : null}
             </div>
           </div>
@@ -325,10 +347,18 @@ function GuessNotice({
   const chosen = itemId ? findWasteItem(itemId) : undefined;
   const verdict = binVerdict(result, category);
   const scanned = BINS[category].label;
+  const geminiNote =
+    result.source === "gemini" && result.reason
+      ? `Analisis AI${result.detectedItem ? ` (${result.detectedItem})` : ""}: ${result.reason}`
+      : null;
 
   if (verdict === "block" || verdict === "warn") {
     const other = BINS[result.binId ?? category].label;
-    const looksLike = suggestion ? suggestion.label : `sampah ${other}`;
+    const looksLike = suggestion
+      ? suggestion.label
+      : result.source === "gemini" && result.detectedItem
+        ? result.detectedItem
+        : `sampah ${other}`;
     if (verdict === "block") {
       return (
         <div id="foto-tidak-sesuai">
@@ -339,15 +369,19 @@ function GuessNotice({
               Buang ke tong yang sesuai lalu pindai QR-nya. Kalau tebakan ini keliru, foto ulang dengan sampah terlihat
               jelas.
             </p>
+            {geminiNote ? <p className="mt-1.5 text-xs">{geminiNote}</p> : null}
           </InlineNotice>
         </div>
       );
     }
     return (
       <InlineNotice tone="warning" className="mt-3">
-        {`Foto terlihat seperti ${looksLike} (yakin ${percent}%), yang masuk tong ${other}. `}
-        {`Kamu memindai tong ${scanned}, jadi cek lagi sampahmu sebelum dibuang.`}
-        {chosen ? ` Pilihanmu tetap ${chosen.label}.` : " Pilih jenis sampah di atas."}
+        <p>
+          {`Foto terlihat seperti ${looksLike} (yakin ${percent}%), yang masuk tong ${other}. `}
+          {`Kamu memindai tong ${scanned}, jadi cek lagi sampahmu sebelum dibuang.`}
+          {chosen ? ` Pilihanmu tetap ${chosen.label}.` : " Pilih jenis sampah di atas."}
+        </p>
+        {geminiNote ? <p className="mt-1.5 text-xs">{geminiNote}</p> : null}
       </InlineNotice>
     );
   }
@@ -360,18 +394,30 @@ function GuessNotice({
         : `Foto cocok dengan pilihanmu: ${suggestion.label} (yakin ${percent}%).`;
     } else if (suggestion) {
       detail = `Foto terlihat seperti ${suggestion.label} (yakin ${percent}%).${chosen ? ` Pilihanmu tetap ${chosen.label}.` : " Pilih jenis sampah di atas."}`;
+    } else if (result.source === "gemini" && result.detectedItem) {
+      detail = `Teridentifikasi sebagai ${result.detectedItem} (yakin ${percent}%).`;
     }
     return (
       <InlineNotice tone="success" className="mt-3">
         <p className="font-bold">Sampah sesuai dengan tong {scanned}.</p>
         <p className="mt-1">{detail}</p>
+        {geminiNote ? <p className="mt-1.5 text-xs">{geminiNote}</p> : null}
       </InlineNotice>
     );
   }
 
   return (
     <InlineNotice className="mt-3">
-      Jenis sampah di foto belum bisa dikenali dengan yakin. Pilih sendiri di atas.
+      {geminiNote ? (
+        <>
+          <p className="font-bold">
+            {result.detectedItem ? `Terdeteksi: ${result.detectedItem}` : "Hasil analisis foto"}
+          </p>
+          <p className="mt-1">{result.reason} Pilih jenis sampah yang paling sesuai di atas.</p>
+        </>
+      ) : (
+        "Jenis sampah di foto belum bisa dikenali dengan yakin. Pilih sendiri di atas."
+      )}
     </InlineNotice>
   );
 }
