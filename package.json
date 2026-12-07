@@ -10,7 +10,8 @@
     "seed": "node scripts/seed-firestore.mjs",
     "qr": "node scripts/generate-qr.mjs",
     "reset:accounts": "node scripts/reset-accounts.mjs",
-    "clear:history": "node scripts/clear-history.mjs"
+    "clear:history": "node scripts/clear-history.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "firebase": "^13.2.0",
@@ -23,6 +24,7 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.6",

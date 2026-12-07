@@ -1,0 +1,2 @@
+# Akhir baris LF di semua file teks, lepas dari core.autocrlf mesin masing-masing.
+* text=auto eol=lf
