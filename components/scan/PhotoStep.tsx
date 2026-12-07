@@ -18,9 +18,9 @@ const GUESS_WAIT_MS = 20_000;
 
 interface PhotoStepProps {
   category: BinCategory;
-  submitting: boolean;
-  error: string | null;
-  onSubmit: (values: { photo: File | null; itemId: string; mlSuggestion: MlSuggestion | null }) => void;
+  /** Soal kuis masih dimuat dari Firestore, jadi kuis belum bisa dibuka. */
+  quizLoading: boolean;
+  onContinue: (values: { photo: File | null; itemId: string; mlSuggestion: MlSuggestion | null }) => void;
 }
 
 type Guess =
@@ -29,7 +29,7 @@ type Guess =
   | { status: "done"; result: GuessResult }
   | { status: "error" };
 
-export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepProps) {
+export function PhotoStep({ category, quizLoading, onContinue }: PhotoStepProps) {
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
   };
 
   const handleOpenCamera = () => {
-    if (submitting || skipPhoto) return;
+    if (skipPhoto) return;
     setPhotoError(null);
     setCameraOpen(true);
   };
@@ -135,15 +135,15 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
     if (autoPickedRef.current) chooseItem("", false);
   };
 
-  const skipPhotoDisabled = submitting || blockedTries > 0 || Boolean(photo);
+  const skipPhotoDisabled = blockedTries > 0 || Boolean(photo);
 
   const blocked =
     Boolean(photo) && !skipPhoto && guess.status === "done" && binVerdict(guess.result, category) === "block";
 
-  const submit = (event: MouseEvent<HTMLButtonElement>) => {
-    if (blocked) return;
+  const proceed = (event: MouseEvent<HTMLButtonElement>) => {
+    if (blocked || quizLoading) return;
     if (photo && !skipPhoto && guess.status === "loading" && event.timeStamp - guessStartedAt.current < GUESS_WAIT_MS) {
-      setPhotoError("Sampah di foto masih dikenali. Tunggu sebentar, lalu tekan kirim lagi.");
+      setPhotoError("Sampah di foto masih dikenali. Tunggu sebentar, lalu tekan lanjut lagi.");
       return;
     }
     if (!itemId) {
@@ -172,12 +172,12 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
             blockedTries,
           }
         : null;
-    onSubmit({ photo: usePhoto, itemId, mlSuggestion });
+    onContinue({ photo: usePhoto, itemId, mlSuggestion });
   };
 
   return (
     <div className="space-y-10">
-      <fieldset disabled={submitting}>
+      <fieldset>
         <legend className="font-display text-3xl font-extrabold">Apa yang kamu buang?</legend>
         <p className="mt-1 text-sm text-muted">
           Jawabanmu dicocokkan dengan slot yang kamu pindai. Salah slot akan mengurangi poin.
@@ -214,7 +214,7 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
         ) : null}
       </fieldset>
 
-      <fieldset disabled={submitting} className="reveal space-y-4">
+      <fieldset className="reveal space-y-4">
         <div>
           <legend className="font-display text-3xl font-extrabold">Foto bukti pemilahan</legend>
           <p className="mt-1 text-sm text-muted">
@@ -226,7 +226,6 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
         {cameraOpen && !skipPhoto && pageVisible ? (
           <ProofCamera
             key={cameraKey}
-            disabled={submitting}
             onCapture={handleCapture}
             onCancel={() => setCameraOpen(false)}
             onError={(message) => setPhotoError(message)}
@@ -253,7 +252,7 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
               </div>
             )}
             <div className="space-y-3">
-              <Button variant="outline" onClick={handleOpenCamera} disabled={submitting || skipPhoto}>
+              <Button variant="outline" onClick={handleOpenCamera} disabled={skipPhoto}>
                 {photo ? "Foto ulang" : "Buka kamera"}
               </Button>
               <label
@@ -290,23 +289,14 @@ export function PhotoStep({ category, submitting, error, onSubmit }: PhotoStepPr
         ) : null}
       </fieldset>
 
-      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
-
-      {submitting ? (
-        <div role="status" className="flex items-center gap-3 text-sm text-muted">
-          <Spinner className="text-link" label="Mengirim" />
-          Memproses foto dan menghitung poin...
-        </div>
-      ) : null}
-
       <Button
         size="lg"
-        onClick={submit}
-        disabled={submitting || blocked}
+        onClick={proceed}
+        disabled={blocked || quizLoading}
         aria-describedby={blocked ? "foto-tidak-sesuai" : undefined}
         className="reveal w-full sm:w-auto"
       >
-        Kirim dan klaim poin
+        {quizLoading ? "Memuat soal kuis" : "Lanjut ke kuis"}
       </Button>
     </div>
   );

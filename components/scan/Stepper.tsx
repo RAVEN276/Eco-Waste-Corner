@@ -1,7 +1,7 @@
 import { CheckIcon } from "@/components/ui/Icons";
 import { cn } from "@/lib/utils";
 
-export const SCAN_STEPS = ["Pindai QR", "Kuis kilat", "Foto bukti", "Hasil"] as const;
+export const SCAN_STEPS = ["Pindai QR", "Foto bukti", "Kuis kilat", "Hasil"] as const;
 
 // Empat segmen tebal seperti empat slot: yang sudah dilewati terisi ink, yang aktif cobalt.
 export function Stepper({ current }: { current: number }) {

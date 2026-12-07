@@ -11,8 +11,8 @@ import { useUserStore } from "@/store/useUserStore";
 
 const STEPS = [
   "Pindai QR di tong",
-  "Jawab 2 soal kuis",
   "Foto sampah yang kamu buang",
+  "Jawab 2 soal kuis",
   `Klaim poin instan (atau verifikasi admin dalam jeda ${COOLDOWN_MINUTES} menit)`,
 ];
 
@@ -43,7 +43,7 @@ export function Hero() {
             </mark>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed">
-            Pindai QR di tong, jawab 2 soal kuis, lalu foto sampahmu langsung dengan kamera. Scan yang benar menambah
+            Pindai QR di tong, foto sampahmu langsung dengan kamera, lalu jawab 2 soal kuis. Scan yang benar menambah
             poin, dan setiap {EXCHANGE_POIN} poin bisa ditukar jadi {EXCHANGE_JSDP} poin JSDP, syarat kelulusanmu.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">

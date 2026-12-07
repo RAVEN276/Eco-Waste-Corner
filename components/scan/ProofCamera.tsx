@@ -10,7 +10,6 @@ const FRAME =
   "aspect-[3/4] max-h-[65svh] border-y-2 border-line sm:aspect-[4/3] sm:max-h-[30rem] sm:rounded-plate sm:border-2";
 
 interface ProofCameraProps {
-  disabled: boolean;
   onCapture: (file: File, timestamp: number) => void;
   onCancel: () => void;
   onError: (message: string) => void;
@@ -18,7 +17,7 @@ interface ProofCameraProps {
 }
 
 /** Kamera terintegrasi di dalam halaman untuk memotret sampah bukti sebelum dikirim ke pengenal ML. */
-export function ProofCamera({ disabled, onCapture, onCancel, onError, onRetry }: ProofCameraProps) {
+export function ProofCamera({ onCapture, onCancel, onError, onRetry }: ProofCameraProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const status = useCameraStream(videoRef);
@@ -79,7 +78,7 @@ export function ProofCamera({ disabled, onCapture, onCancel, onError, onRetry }:
         <Button
           size="lg"
           onClick={capture}
-          disabled={disabled || status !== "live" || capturing}
+          disabled={status !== "live" || capturing}
           className="w-full sm:w-auto"
         >
           <CameraIcon className="size-5 shrink-0" />
@@ -89,7 +88,7 @@ export function ProofCamera({ disabled, onCapture, onCancel, onError, onRetry }:
           size="lg"
           variant="outline"
           onClick={onCancel}
-          disabled={disabled || capturing}
+          disabled={capturing}
           className="w-full sm:w-auto"
         >
           Tutup kamera

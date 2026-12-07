@@ -11,13 +11,13 @@ import { Button } from "@/components/ui/Button";
 import { ScrollLinked } from "@/components/ui/ScrollLinked";
 import { ErrorState, LoadingState } from "@/components/ui/States";
 
-const QuizStep = dynamic(
-  () => import("@/components/scan/QuizStep").then((mod) => mod.QuizStep),
-  { loading: () => <LoadingState label="Menyiapkan kuis" className="py-12" /> },
-);
 const PhotoStep = dynamic(
   () => import("@/components/scan/PhotoStep").then((mod) => mod.PhotoStep),
   { loading: () => <LoadingState label="Menyiapkan langkah foto bukti" className="py-12" /> },
+);
+const QuizStep = dynamic(
+  () => import("@/components/scan/QuizStep").then((mod) => mod.QuizStep),
+  { loading: () => <LoadingState label="Menyiapkan kuis" className="py-12" /> },
 );
 const ResultStep = dynamic(
   () => import("@/components/scan/ResultStep").then((mod) => mod.ResultStep),
@@ -35,8 +35,15 @@ import { COOLDOWN_MINUTES, PENALTY_COOLDOWN_MINUTES } from "@/lib/scoring";
 import type { MlSuggestion, QuizAnswerRecord, QuizQuestion } from "@/lib/types";
 import { useUserStore } from "@/store/useUserStore";
 
-type Step = "scan" | "quiz" | "photo" | "result";
-const STEP_INDEX: Record<Step, number> = { scan: 0, quiz: 1, photo: 2, result: 3 };
+type Step = "scan" | "photo" | "quiz" | "result";
+const STEP_INDEX: Record<Step, number> = { scan: 0, photo: 1, quiz: 2, result: 3 };
+
+/** Hasil langkah foto. Ditahan di sini sampai kuis selesai, karena scan baru dikirim di akhir kuis. */
+interface ProofValues {
+  photo: File | null;
+  itemId: string;
+  mlSuggestion: MlSuggestion | null;
+}
 
 const BROKEN_LINK = "Tautan QR tidak lengkap atau tidak dikenal. Pindai ulang QR yang tertempel di tong.";
 
@@ -57,9 +64,8 @@ export function ScanFlow() {
   const [linkNotice] = useState(() => (linkHadParams && !scanTargetFromParams(searchParams) ? BROKEN_LINK : null));
   const [step, setStep] = useState<Step>("scan");
   const [target, setTarget] = useState<ScanTarget | null>(() => scanTargetFromParams(searchParams));
+  const [proof, setProof] = useState<ProofValues | null>(null);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
-  const [quizCorrect, setQuizCorrect] = useState(0);
-  const [quizAnswers, setQuizAnswers] = useState<QuizAnswerRecord[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [session, setSession] = useState(0);
 
@@ -69,16 +75,15 @@ export function ScanFlow() {
 
   const clearProgress = () => {
     setStep("scan");
+    setProof(null);
     setQuestions([]);
-    setQuizCorrect(0);
-    setQuizAnswers([]);
     setResult(null);
     setScannedItem(null);
     setSubmitError(null);
   };
 
   const stepHistory = useStepHistory({
-    // Dari hasil, scan berikutnya mulai dari QR baru. Dari kuis atau foto, QR yang tadi terbaca tetap tampil.
+    // Dari hasil, scan berikutnya mulai dari QR baru. Dari foto atau kuis, QR yang tadi terbaca tetap tampil.
     onBack: () => {
       clearProgress();
       if (step === "result") setTarget(null);
@@ -133,26 +138,21 @@ export function ScanFlow() {
   const category = target?.category ?? null;
   const location = locations.items.find((l) => l.locationId === target?.locationId) ?? null;
 
-  const startQuiz = () => {
-    if (!category || !location || penalty.active || quiz.status === "loading") return;
-    setQuestions(pickQuestions(quiz.items, category));
-    setQuizCorrect(0);
-    setQuizAnswers([]);
-    setSubmitError(null);
+  const startPhoto = () => {
+    if (!category || !location || penalty.active) return;
     stepHistory.enter();
+    setStep("photo");
+  };
+
+  const startQuiz = (values: ProofValues) => {
+    if (!category || quiz.status === "loading") return;
+    setProof(values);
+    setQuestions(pickQuestions(quiz.items, category));
     setStep("quiz");
   };
 
-  const handleSubmit = async ({
-    photo,
-    itemId,
-    mlSuggestion,
-  }: {
-    photo: File | null;
-    itemId: string;
-    mlSuggestion: MlSuggestion | null;
-  }) => {
-    if (!category || !location || submitting) return;
+  const handleSubmit = async (quizCorrect: number, quizAnswers: QuizAnswerRecord[]) => {
+    if (!category || !location || !proof || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
 
@@ -162,15 +162,15 @@ export function ScanFlow() {
         category,
         locationId: location.locationId,
         locationName: location.name,
-        itemId,
+        itemId: proof.itemId,
         quizCorrect,
         quizTotal: questions.length,
         quizAnswers,
-        photo,
-        mlSuggestion,
+        photo: proof.photo,
+        mlSuggestion: proof.mlSuggestion,
       });
       setResult(outcome);
-      setScannedItem(itemId);
+      setScannedItem(proof.itemId);
       setStep("result");
     } catch (error) {
       setSubmitError(describeFirebaseError(error));
@@ -192,7 +192,7 @@ export function ScanFlow() {
             <div>
               <h1 className="fade-up text-4xl sm:text-6xl lg:text-7xl">Scan QR tong</h1>
               <p className="fade-up mt-2.5 text-base sm:mt-3 sm:text-lg" style={{ ["--delay" as string]: "120ms" }}>
-                Pindai QR di tong, jawab kuis, lalu klaim poin.
+                Pindai QR di tong, foto sampahmu, jawab kuis, lalu klaim poin.
               </p>
             </div>
             <div
@@ -279,27 +279,24 @@ export function ScanFlow() {
                 target={target}
                 onTarget={setTarget}
                 initialNotice={linkNotice}
-                onStart={startQuiz}
+                onStart={startPhoto}
                 blocked={penalty.active}
-                quizLoading={quiz.status === "loading"}
-                quizNotice={quizNotice}
               />
+            ) : null}
+
+            {step === "photo" && category ? (
+              <PhotoStep category={category} quizLoading={quiz.status === "loading"} onContinue={startQuiz} />
             ) : null}
 
             {step === "quiz" && questions.length > 0 ? (
               <QuizStep
                 key={questions.map((q) => q.id).join("-")}
                 questions={questions}
-                onFinish={(correct, answers) => {
-                  setQuizCorrect(correct);
-                  setQuizAnswers(answers);
-                  setStep("photo");
-                }}
+                notice={quizNotice}
+                submitting={submitting}
+                error={submitError}
+                onFinish={handleSubmit}
               />
-            ) : null}
-
-            {step === "photo" && category ? (
-              <PhotoStep category={category} submitting={submitting} error={submitError} onSubmit={handleSubmit} />
             ) : null}
 
             {step === "result" && result ? (

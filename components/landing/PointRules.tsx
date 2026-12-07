@@ -22,11 +22,11 @@ const STEPS = [
     title: "Pindai QR",
     text: "Pindai QR yang tertempel di tong. Lokasi dan jenis tong (Organik, Plastik/Kertas, atau Residu) terbaca otomatis.",
   },
+  { title: "Foto bukti", text: "Foto sampah yang dibuang langsung dengan kamera, lalu pilih jenis sampahnya." },
   {
     title: "Kuis kilat",
     text: `Jawab 2 pertanyaan acak tentang jenis tong itu. Setiap jawaban benar menambah +${QUIZ_POINT_PER_CORRECT} poin pada scan berfoto (maksimal +${2 * QUIZ_POINT_PER_CORRECT} poin).`,
   },
-  { title: "Foto bukti", text: "Foto sampah yang dibuang langsung dengan kamera, lalu pilih jenis sampahnya." },
   {
     title: "Poin instan atau verifikasi admin",
     text: `Scan pertama (atau setelah jeda ${COOLDOWN_MINUTES} menit selesai) dengan foto bukti langsung memasukkan poin ke saldo. Scan lagi selama masa jeda ${COOLDOWN_MINUTES} menit tetap diperbolehkan tanpa menunggu, dan poinnya masuk setelah foto diverifikasi admin.`,

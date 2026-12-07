@@ -14,7 +14,7 @@ interface StepHistoryOptions {
 }
 
 /**
- * Langkah lanjutan satu halaman (kuis, foto, hasil) memakai satu entri riwayat browser, jadi Back
+ * Langkah lanjutan satu halaman (foto, kuis, hasil) memakai satu entri riwayat browser, jadi Back
  * kembali ke langkah pertama dan tidak keluar dari halaman.
  */
 export function useStepHistory({ onBack, onHide, locked }: StepHistoryOptions) {

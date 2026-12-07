@@ -6,7 +6,7 @@
 
 **Ruang edukasi dan pemilahan sampah untuk mahasiswa Universitas Pembangunan Jaya.**
 
-Pilah sampah di stasiun pilah kampus, pindai kode QR pada tong, jawab kuis singkat, unggah foto bukti dari kamera, kumpulkan poin, lalu tukarkan menjadi poin JSDP.
+Pilah sampah di stasiun pilah kampus, pindai kode QR pada tong, ambil foto bukti dari kamera, jawab kuis singkat, kumpulkan poin, lalu tukarkan menjadi poin JSDP.
 
 <p>
   <a href="#apa-itu-eco-waste-corner-upj">Tentang</a> •
@@ -37,7 +37,7 @@ Di dalam aplikasi, terdapat dua jenis poin yang fungsinya dipisahkan secara tega
 
 | Jenis Poin | Sumber | Fungsi |
 | :--- | :--- | :--- |
-| **Poin** | Aktivitas pindai QR, kuis, dan foto bukti yang disetujui admin | Saldo sementara hasil memilah sampah (dapat berkurang jika terkena penalti) |
+| **Poin** | Aktivitas pindai QR, kuis, dan foto bukti (instan saat jeda kosong, atau disetujui admin saat jeda aktif/tanpa foto) | Saldo sementara hasil memilah sampah (dapat berkurang jika terkena penalti) |
 | **Poin JSDP** | Penukaran satu arah dari saldo `poin` (`10 poin = 5 poin JSDP`) | Poin syarat kelulusan yang dikumpulkan di akun mahasiswa |
 
 > [!NOTE]
@@ -54,32 +54,36 @@ Di kampus tersedia dua titik stasiun pilah (**Spot A: Dekat Pantry Kantin** dan 
 [2] Pindai QR di Tong (lokasi & kategori tong terbaca otomatis, tanpa pilihan manual)
        │
        ▼
-[3] Jawab Kuis Singkat & Pilih Jenis Sampah
+[3] Ambil Foto Bukti Langsung via Kamera & Pilih Jenis Sampah (cek ML lokal + fallback Gemini sesuai tong)
        │
        ▼
-[4] Ambil Foto Bukti Langsung via Kamera Ponsel
+[4] Jawab Kuis Singkat, lalu Kirim
        │
-       ▼
-[5] Verifikasi Admin (/admin) ──► Poin Masuk ke Saldo ──► Tukar ke Poin JSDP (/dashboard)
+       ├──► Jeda 5 menit kosong & ada foto ──► Poin Instan Masuk Saldo
+       │
+       └──► Dalam jeda 5 menit / tanpa foto ──► Verifikasi Admin (/admin) ──► Poin Masuk Saldo
+                                                                                   │
+                                                                                   ▼
+                                                                     Tukar ke Poin JSDP (/dashboard)
 ```
 
 1. **Pindai QR tong**: Mahasiswa memindai QR memakai kamera bawaan ponsel atau pemindai langsung di halaman `/scan`. Lokasi dan jenis tong langsung terkunci dari URL QR (`/scan?lokasi=...&tong=...`).
-2. **Jawab kuis**: Sistem memilih soal acak sesuai kategori tong yang dipindai.
-3. **Pilih barang dan ambil foto bukti**: Foto diambil langsung melalui kamera ponsel (tanpa unggah file bebas dari galeri desktop) sebagai bukti pembuangan sesuai kategori tong.
-4. **Tinjauan admin**: Hasil pemindaian bersaldo positif dicatat sebagai tertunda hingga admin menyetujuinya di `/admin`. Pelanggaran otomatis (sampah tidak sesuai tong, foto duplikat via hash SHA-256, atau scan saat jeda aktif) langsung mengurangi saldo.
+2. **Pilih barang dan ambil foto bukti**: Foto diambil langsung melalui kamera browser (`ProofCamera`, tanpa unggah berkas bebas). Ketika foto sudah diambil, opsi tanpa foto otomatis dinonaktifkan. Analisis foto memakai model ONNX lokal dan jatuh ke Gemini API bila perlu untuk memeriksa kesesuaian sampah terhadap tong yang dipindai. Foto, barang, dan hasil analisisnya ditahan di halaman sampai kuis selesai, dan Back dari foto atau kuis membuangnya.
+3. **Jawab kuis**: Sistem memilih 2 soal acak sesuai kategori tong yang dipindai. Scan baru dikirim setelah soal terakhir dijawab.
+4. **Poin instan atau verifikasi admin**: Scan pertama (atau setelah jeda mode instan `5 menit` selesai) dengan foto bukti langsung menambahkan poin ke saldo (`Disetujui otomatis (instan)`). Scan berikutnya di dalam masa `5 menit` tetap diizinkan tanpa penalti, dan poinnya menunggu persetujuan admin di `/admin` (termasuk scan tanpa foto). Pelanggaran otomatis (sampah tidak sesuai tong atau foto duplikat via SHA-256) langsung mengurangi saldo dan memblokir scan `15 menit`.
 5. **Tukar ke poin JSDP**: Setelah poin terkumpul, mahasiswa menukarnya per paket kelipatan `10 poin` menjadi `5 poin JSDP` di `/dashboard`.
 
 ### Halaman dan Fitur Aplikasi
 
 | Route | Peran | Ringkasan Fitur |
 | :--- | :--- | :--- |
-| `/` | Beranda | Penjelasan aturan poin, kamus jenis sampah, dan latihan memilah interaktif |
+| `/` | Beranda | Penjelasan aturan poin, cek cepat, kamus jenis sampah, dan latihan memilah interaktif |
 | `/login` | Autentikasi | Masuk dengan Google atau Email/Password, daftar langsung aktif, dan lupa kata sandi |
-| `/scan` | Alur Pemilahan | Pemindai QR kamera otomatis (`jsQR`), kuis per kategori, pemilihan barang, dan kamera bukti |
+| `/scan` | Alur Pemilahan | Pemindai QR (`BarcodeDetector` + `jsQR`), pemilihan barang, kamera bukti dengan analisis ML/Gemini, lalu kuis per kategori |
 | `/map` | Peta Kampus | Denah skematik lokasi stasiun pilah lengkap dengan koordinat dan panduan rute jalan kaki |
 | `/tentang-logo` | Tentang Logo | Filosofi bentuk, elemen, makna warna, dan pedoman identitas logo Eco Waste Corner |
-| `/dashboard` | Dasbor Pengguna | Profil mahasiswa (nama & prodi), saldo `poin` & `poin JSDP`, panel penukaran, riwayat scan, dan riwayat penukaran |
-| `/admin` | Konsol Admin | Tinjauan foto bukti, deteksi foto ganda, jawaban kuis per soal, dan persetujuan/penolakan poin (khusus akun Google admin, tanpa tautan di menu publik) |
+| `/dashboard` | Dasbor Pengguna | Profil mahasiswa (nama & prodi), saldo `poin` & `poin JSDP`, panel penukaran, lencana, riwayat scan, dan riwayat penukaran |
+| `/admin` | Konsol Admin | Tinjauan scan + foto bukti, CRUD kamus & soal cek cepat (`wasteItems`), serta kelola pengguna (poin, penalti, nonaktif/hapus) untuk akun Google admin |
 
 ---
 
@@ -101,10 +105,10 @@ Seluruh bagian aplikasi dibangun di atas arsitektur React Server/Client Componen
 
 | Teknologi | Versi | Peran di Proyek |
 | :--- | :--- | :--- |
-| **Zustand** | `5.0.16` | State management global (`useUserStore`) untuk sesi auth, profil, `poin`, `poinJSDP`, dan `cooldownUntil` |
+| **Zustand** | `5.0.16` | State management global (`useUserStore`) untuk sesi auth, profil, `poin`, `poinJSDP`, `cooldownUntil`, dan `penaltyUntil` |
 | **Framer Motion** | `14.9.1` | Transisi alur langkah dan animasi UI dengan `MotionConfig` yang menghormati `prefers-reduced-motion` |
-| **jsQR** | `1.4.0` | Pembacaan kode QR langsung di browser via `getUserMedia` (dimuat dinamis hanya saat langkah pindai dibuka) |
-| **ONNX Runtime Web** | `1.31.1` | Inferensi model klasifikasi foto sampah (`sampah-v3.onnx`, WASM via jsDelivr) langsung di browser saat foto pertama diambil |
+| **BarcodeDetector + jsQR** | Native + `1.4.0` | Pembacaan kode QR via `BarcodeDetector` bawaan browser (`getUserMedia` + autofokus kontinu), jatuh ke `jsQR` dengan crop ROI tengah |
+| **ONNX Runtime Web + Gemini API** | `1.31.1` + REST | Inferensi lokal `sampah-v3.onnx` (WASM via jsDelivr), dengan fallback server-side Gemini (`/api/classify-waste`) untuk analisis foto sesuai tong |
 | **Web Crypto & Canvas API** | Bawaan Browser | Kompresi foto bukti JPEG (maksimal sisi `1024 px`) dan hashing SHA-256 di `lib/photo.ts` untuk deteksi foto duplikat |
 
 ### Backend, Basis Data, dan Perkakas CLI
@@ -112,9 +116,10 @@ Seluruh bagian aplikasi dibangun di atas arsitektur React Server/Client Componen
 | Teknologi | Versi | Peran di Proyek |
 | :--- | :--- | :--- |
 | **Firebase Auth** | `13.2.0` | Login Google dan Email/Password, manajemen masa sesi kustom (`session.ts`), serta reset kata sandi dengan `continueUrl` |
-| **Cloud Firestore** | `13.2.0` | Penyimpanan dokumen pengguna, riwayat scan, foto bukti terkompresi (`scanPhotos`), penukaran, lokasi, dan bank soal kuis dengan aturan keamanan `firestore.rules` |
+| **Cloud Firestore** | `13.2.0` | Penyimpanan dokumen pengguna, riwayat scan, foto bukti terkompresi (`scanPhotos`), penukaran, lokasi, kamus (`wasteItems`), dan bank soal kuis dengan aturan keamanan `firestore.rules` |
 | **Firebase Admin SDK** | `14.5.0` | Utilitas CLI untuk pengisian data awal (`seed`), reset akun, dan pembersihan riwayat |
 | **qrcode** | `1.5.4` | Generator kode QR siap cetak A4 (`.html`, `.svg`, dan `.png`) pada skrip `scripts/generate-qr.mjs` |
+| **Playwright** | `1.65.2` | Pengujian E2E Black-Box otomatis (`npm run test:e2e`) beserta tangkapan layar verifikasi |
 
 ---
 
@@ -158,7 +163,7 @@ Perhitungan poin didefinisikan terpusat di [lib/scoring.ts](file:///D:/test/Pers
 
 ```bash
 npm install
-cp .env.example .env.local   # isi seluruh variabel NEXT_PUBLIC_FIREBASE_*
+cp .env.example .env.local   # isi NEXT_PUBLIC_FIREBASE_* dan opsional GEMINI_API_KEY
 npm run dev
 ```
 
@@ -171,6 +176,7 @@ Setelah server berjalan, buka `http://localhost:3000`.
 | `npm run dev` | Menjalankan server pengembangan Next.js |
 | `npm run build` | Membuat build produksi (memvalidasi TypeScript dan prerender Cache Components) |
 | `npm run lint` | Menjalankan ESLint di seluruh proyek |
+| `npm run test:e2e` | Menjalankan pengujian Black-Box otomatis dengan Playwright (butuh `npm run build` sebelumnya) |
 | `npm run qr -- --base <URL>` | Membuat enam kode QR siap cetak di folder `qr-print/` |
 | `npm run seed` | Mengisi koleksi `locations` dan `quizQuestions` ke Firestore |
 | `npm run reset:accounts` | Mengembalikan saldo akun ke 0 (mode dry-run; tambahkan `-- --apply` untuk eksekusi dan `--history` untuk hapus riwayat) |
@@ -221,18 +227,20 @@ Apabila data koleksi kosong, kurang dari 2 soal valid per kategori, atau gagal d
 
 | Koleksi | Field |
 | :--- | :--- |
-| `users/{uid}` | `uid`, `email`, `nama`, `prodi`, `poin`, `poinJSDP`, `totalScan`, `cooldownUntil`, `createdAt` |
+| `users/{uid}` | `uid`, `email`, `nama`, `prodi`, `poin`, `poinJSDP`, `totalScan`, `cooldownUntil`, `penaltyUntil`, `penaltyNote`, `penaltyUpdatedAt`, `penaltyUpdatedBy`, `disabled`, `disabledReason`, `disabledAt`, `createdAt` |
 | `exchanges/{exchangeId}` | `exchangeId`, `userId`, `poinSpent`, `jsdpGained`, `timestamp` |
 | `scans/{scanId}` | `scanId`, `userId`, `categoryBin`, `location`, `locationName`, `photoUrl`, `photoHash`, `itemType`, `quizAnswered`, `quizCorrect`, `quizTotal`, `pointsEarned`, `status` (`verified`, `unverified`, `penalized`), `penaltyReason`, `timestamp`, `mlSuggestion`, `quizAnswers`, `review` |
 | `locations/{locationId}` | `locationId`, `name`, `coordinates` (`x`, `y` dalam persen pada denah), `imageUrl`, `routeSteps` |
 | `quizQuestions/{questionId}` | `category`, `question`, `options`, `answerIndex`, `explanation` |
+| `wasteItems/{itemId}` | `id`, `label`, `category`, `question`, `choices`, `correctIndex`, `reason`, `deleted`, `updatedAt`, `updatedBy` |
 | `scanPhotos/{scanId}` | `scanId`, `userId`, `mime`, `dataUrl`, `timestamp` |
 
 ### Halaman Admin (`/admin`)
 
-Admin mengakses `/admin` langsung melalui URL (tanpa tautan di navigasi umum). Halaman ini menampilkan foto bukti, profil pengguna, kesesuaian barang dengan tong, jawaban kuis per soal, penanda foto ganda, serta filter status (`menunggu`, `disetujui`, `ditolak`).
-
-Keputusan disimpan di field `review` (`status`: `approved` atau `rejected`, `note` wajib saat menolak maksimal 500 karakter, `reviewedBy`, `reviewedAt`).
+Admin mengakses `/admin` langsung melalui URL (atau tombol khusus di `/dashboard` saat masuk sebagai admin). Konsol terdiri dari tiga tab kerja:
+1. **Tinjau scan**: Memeriksa foto bukti, profil mahasiswa, kesesuaian barang dengan tong, jawaban kuis per soal, penanda foto ganda, serta menyetujui/menolak/menghapus scan (`review.status`: `approved` atau `rejected`, `note` wajib saat menolak maksimal 500 karakter).
+2. **Kamus & soal**: Menambah, mengubah, menghapus, atau memulihkan item kamus sampah beserta soal cek cepat (`wasteItems`) yang langsung tersinkron ke beranda.
+3. **Pengguna**: Menyesuaikan saldo poin, menerapkan/membebaskan jeda blokir penalti (`penaltyUntil`) beserta catatan, serta menonaktifkan atau menghapus akun mahasiswa.
 
 - **Keamanan berbasis Firestore Rules**: `isAdmin()` di `firestore.rules` mewajibkan login Google terverifikasi dengan alamat email admin (`lintararyadwi@gmail.com` atau `nadiawancen124@gmail.com`). Penjaga di sisi React hanya mengatur tampilan.
 - **Mengubah akun admin**: Ubah daftar email pada `ADMIN_EMAILS` di `lib/admin.ts` dan fungsi `isAdminEmail()` di `firestore.rules`, lalu jalankan `firebase deploy --only firestore:rules`.
@@ -260,13 +268,14 @@ Pengambilan foto bukti memakai kamera terintegrasi langsung di browser (`ProofCa
 
 Dokumen `scans` hanya menyimpan `photoHash` dan referensi path `scanPhotos/{scanId}`. Gambar penuh baru dimuat saat pengguna menekan tombol **Lihat foto** di riwayat dashboard atau saat admin meninjau scan.
 
-### Pengenal Jenis Sampah dari Foto (ML)
+### Pengenal Jenis Sampah dari Foto (ML & Fallback Gemini)
 
-Setelah foto bukti diambil, aplikasi menebak jenis barang dan tongnya langsung di browser memakai model `sampah-v3.onnx` (EfficientNet-B0 lewat `onnxruntime-web`, tanpa server).
+Setelah foto bukti diambil, aplikasi menebak jenis barang dan tongnya langsung di browser memakai model `sampah-v3.onnx` (EfficientNet-B0 lewat `onnxruntime-web`), dan otomatis jatuh ke **Gemini API** (`/api/classify-waste`) bila model lokal gagal dimuat, hasilnya di zona ragu, atau tidak cocok yakin terhadap tong yang dipindai.
 
 - **Saran pengisian otomatis (`SUGGEST_THRESHOLD` = `60%`)**: Pilihan jenis sampah diisi otomatis hanya jika masih kosong, kelasnya punya padanan barang (`botol-plastik`, `plastik-bersih`, `paper`, `cardboard`), keyakinan minimal `60%`, dan barangnya milik tong yang dipindai. Pilihan pengguna tidak pernah ditimpa.
-- **Peringatan & penahan kirim (`BLOCK_THRESHOLD` = `70%`)**: Jika foto terdeteksi milik tong lain dengan keyakinan minimal `70%`, tombol kirim ditahan sampai foto diulang dan opsi tanpa foto dinonaktifkan untuk scan tersebut (`mlSuggestion.blockedTries` mencatat percobaan). Di antara `60%` dan `70%` hanya muncul pengingat.
-- **Batas aman**: Kelas tanpa kategori tong (kaca, logam, baterai, pakaian, sepatu), keyakinan rendah, maupun model yang gagal dimuat tidak pernah menahan kirim (tunggu inferensi maksimal `20 detik`). Tebakan dicatat di `scans.mlSuggestion` untuk evaluasi akurasi dan tidak memengaruhi perhitungan poin.
+- **Peringatan & penahan kirim (`BLOCK_THRESHOLD` = `70%`)**: Jika foto terdeteksi milik tong lain dengan keyakinan minimal `70%`, tombol Lanjut ke kuis ditahan sampai foto diulang dan opsi tanpa foto dinonaktifkan untuk scan tersebut (`mlSuggestion.blockedTries` mencatat percobaan). Di antara `60%` dan `70%` hanya muncul pengingat.
+- **Fallback Gemini API (`/api/classify-waste`)**: Berjalan di server memakai `GEMINI_API_KEY` (default `gemini-2.5-flash`), menerima token login Firebase + foto JPEG kecil + `scannedBin`, lalu memeriksa kesesuaian foto dengan kategori tong QR yang dipindai.
+- **Batas aman**: Kelas tanpa kategori tong (kaca, logam, baterai, pakaian, sepatu), keyakinan rendah, maupun model dan API yang gagal dimuat tidak pernah menahan kirim (tunggu inferensi maksimal `20 detik`). Tebakan dicatat di `scans.mlSuggestion` untuk evaluasi akurasi dan tidak memengaruhi perhitungan poin.
 
 </details>
 
@@ -307,13 +316,15 @@ Secara default email reset kata sandi dikirim dari `noreply@<authDomain>` yang t
 
 | Direktori / Berkas | Deskripsi |
 | :--- | :--- |
-| `app/` | Halaman App Router: `/`, `/login`, `/dashboard`, `/scan`, `/map`, `/tentang-logo`, `/admin`, `error.tsx`, `not-found.tsx`, dan konfigurasi styling global `globals.css` |
+| `app/` | Halaman App Router: `/`, `/login`, `/auth/action`, `/dashboard`, `/scan`, `/map`, `/tentang-logo`, `/admin`, endpoint `/api/classify-waste`, `error.tsx`, `not-found.tsx`, dan `globals.css` |
 | `components/` | Komponen terstruktur per domain: `landing`, `auth`, `dashboard`, `scan`, `map`, `admin`, `layout`, `art`, `ui`, dan `providers` |
-| `store/` | Zustand store `useUserStore` untuk state autentikasi, profil, saldo poin, poin JSDP, dan cooldown |
-| `hooks/` | Custom hooks: `useCooldown`, `useRequireAuth`, `useRemoteList`, `useScanHistory`, `useExchangeHistory`, `useSignOut`, `useCameraStream`, `useAdminScans` |
-| `lib/` | Aturan poin (`scoring.ts`), validasi & kompresi foto (`photo.ts`), parser QR (`qr.ts`), klasifikasi ML foto (`ml/classify.ts`), data statis (`seed.json`, `quiz-bank.json`, `items.ts`), konfigurasi admin (`admin.ts`), serta modul `firebase/` |
+| `store/` | Zustand store `useUserStore` untuk state autentikasi, profil, saldo poin, poin JSDP, `cooldownUntil`, dan `penaltyUntil` |
+| `hooks/` | Custom hooks: `useCooldown`, `usePenaltyCooldown`, `useRequireAuth`, `useRemoteList`, `useScanHistory`, `useExchangeHistory`, `useSignOut`, `useCameraStream`, `useAdminScans`, `useAdminUsersDirectory`, `useWasteCatalog` |
+| `lib/` | Aturan poin (`scoring.ts`), validasi & kompresi foto (`photo.ts`), parser QR (`qr.ts`), klasifikasi ML + fallback Gemini (`ml/classify.ts`), data statis & katalog (`seed.json`, `quiz-bank.json`, `items.ts`, `catalog.ts`), konfigurasi admin (`admin.ts`), serta modul `firebase/` |
+| `docs/` | Dokumentasi dan bukti tangkapan layar Black-Box Testing (`black-box-testing.md`, `screenshots/black-box/`) |
+| `tests/` | Skrip pengujian E2E Black-Box Playwright (`tests/black-box/*.spec.ts`) |
 | `scripts/` | Skrip CLI pemeliharaan: `seed-firestore.mjs`, `generate-qr.mjs`, `reset-accounts.mjs`, dan `clear-history.mjs` |
-| `public/` | Aset publik termasuk logo utama (`brand-logo.png`) dan model ML (`models/sampah-v3.onnx`, `sampah-v3.labels.json`) |
+| `public/` | Aset publik termasuk logo utama (`brand-logo.png`), aset filosofi logo (`logo/`), dan model ML (`models/sampah-v3.onnx`, `sampah-v3.labels.json`) |
 | `DESIGN.md` | Arah visual, aturan kontras warna, tipografi, dan dial desain proyek |
 | `firestore.rules` | Aturan keamanan Firestore untuk kontrol akses pengguna, admin, transaksi poin, dan penukaran |
 
@@ -323,9 +334,9 @@ Secara default email reset kata sandi dikirim dari `noreply@<authDomain>` yang t
 
 ### Batasan Versi Saat Ini
 
-- **Perhitungan poin awal berjalan di klien**: Saldo baru bertambah setelah admin menyetujui scan di `/admin` (`firestore.rules` membatasi penyesuaian admin maks `+-7` per scan dan mengunci kurs penukaran).
+- **Perhitungan poin awal berjalan di klien**: Scan pertama (saat cooldown `5 menit` kosong) dengan foto bukti langsung menambahkan poin ke saldo (`firestore.rules` membatasi maks `+7` per scan dengan verifikasi `get`/`getAfter` dan mengunci kurs penukaran); scan saat jeda aktif atau tanpa foto menunggu persetujuan admin.
 - **Verifikasi identitas mahasiswa belum otomatis**: Siapa pun dengan email apa pun dapat mendaftar, sementara nama dan prodi diisi mandiri di dashboard.
-- **Potensi pemindaian QR jarak jauh**: Tautan QR bersifat statis sehingga dapat difoto atau diketik manual; penahan saat ini mengandalkan foto kamera bukti, jeda 5/15 menit, penalti otomatis, dan tinjauan admin.
+- **Potensi pemindaian QR jarak jauh**: Tautan QR bersifat statis sehingga dapat difoto atau diketik manual; penahan saat ini mengandalkan foto kamera bukti, jeda mode instan `5 menit` (sehingga scan berulang harus lewat admin), blokir penalti `15 menit`, dan tinjauan admin.
 - **Denah peta bersifat skematik**: Foto area stasiun pilah dan langkah rute diisi pengelola lewat Firestore.
 
 ### Saran Pengembangan Selanjutnya
@@ -342,5 +353,5 @@ Berdasarkan arsitektur yang sudah berjalan saat ini, berikut beberapa peningkata
    Jika kapasitas bukti foto terus bertambah, memindahkan media dari koleksi `scanPhotos` Firestore ke object storage (seperti Firebase Storage atau Cloudflare R2) agar kueri basis data tetap ringan dan foto tersimpan dengan resolusi lebih baik.
 5. **Ekspor Laporan JSDP untuk Admin**
    Menambahkan fitur unduh rekap CSV/XLSX di `/admin` berisi daftar mahasiswa, jumlah scan disetujui, dan total `poinJSDP` yang telah ditukar untuk mempermudah pelaporan berkala.
-6. **Pengujian Otomatis**
-   Menambahkan unit test (misalnya Vitest) untuk `lib/scoring.ts`, `lib/qr.ts`, dan `lib/validation/email.ts`, serta uji integrasi alur scan hingga penukaran JSDP.
+6. **Pengujian Unit & Integrasi Terautentikasi**
+   Melengkapi pengujian E2E Black-Box Playwright yang sudah ada dengan unit test (misalnya Vitest) untuk `lib/scoring.ts`, `lib/qr.ts`, dan `lib/validation/email.ts`, serta uji integrasi Firebase Emulator untuk alur scan hingga penukaran JSDP.

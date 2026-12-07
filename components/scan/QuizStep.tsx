@@ -3,15 +3,21 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { CheckIcon, CloseIcon } from "@/components/ui/Icons";
+import { InlineNotice, Spinner } from "@/components/ui/States";
 import type { QuizAnswerRecord, QuizQuestion } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface QuizStepProps {
   questions: QuizQuestion[];
+  /** Dipakai saat soal jatuh ke bank bawaan aplikasi, atau null bila soal berasal dari Firestore. */
+  notice: string | null;
+  /** Kuis adalah langkah terakhir, jadi tombol di soal terakhir mengirim scan. */
+  submitting: boolean;
+  error: string | null;
   onFinish: (correctCount: number, answers: QuizAnswerRecord[]) => void;
 }
 
-export function QuizStep({ questions, onFinish }: QuizStepProps) {
+export function QuizStep({ questions, notice, submitting, error, onFinish }: QuizStepProps) {
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
@@ -51,6 +57,8 @@ export function QuizStep({ questions, onFinish }: QuizStepProps) {
 
   return (
     <div className="space-y-6">
+      {notice ? <InlineNotice tone="warning">{notice}</InlineNotice> : null}
+
       <p className="font-display text-2xl font-extrabold text-link">
         Pertanyaan {index + 1} dari {questions.length}
       </p>
@@ -119,9 +127,18 @@ export function QuizStep({ questions, onFinish }: QuizStepProps) {
         </div>
       ) : null}
 
+      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
+
+      {submitting ? (
+        <div role="status" className="flex items-center gap-3 text-sm text-muted">
+          <Spinner className="text-link" label="Mengirim" />
+          Memproses foto dan menghitung poin...
+        </div>
+      ) : null}
+
       {checked ? (
-        <Button size="lg" onClick={next} className="w-full sm:w-auto">
-          {isLast ? "Lanjut ke foto bukti" : "Pertanyaan berikutnya"}
+        <Button size="lg" onClick={next} disabled={submitting} className="w-full sm:w-auto">
+          {isLast ? "Kirim dan klaim poin" : "Pertanyaan berikutnya"}
         </Button>
       ) : (
         <Button size="lg" onClick={check} disabled={selected === null} className="w-full sm:w-auto">
