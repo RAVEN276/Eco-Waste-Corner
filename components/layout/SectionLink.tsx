@@ -3,6 +3,7 @@
 import type { MouseEvent, MouseEventHandler, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LinkPending } from "@/components/layout/LinkPending";
 
 interface SectionLinkProps {
   href: string;
@@ -53,6 +54,7 @@ export function SectionLink({ href, children, onClick, ...props }: SectionLinkPr
   return (
     <Link href={href} onClick={handleClick} {...props}>
       {children}
+      <LinkPending />
     </Link>
   );
 }

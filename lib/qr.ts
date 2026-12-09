@@ -1,9 +1,10 @@
-import { isBinCategory } from "@/lib/data/bins";
+import { BIN_LIST, isBinCategory } from "@/lib/data/bins";
 import type { BinCategory } from "@/lib/types";
 
 /**
  * Satu QR menyatakan satu tong di satu lokasi (2 lokasi x 3 tong = 6 kode), isinya tautan
  * `https://<domain>/scan?lokasi=spot-a&tong=organik`. `scripts/generate-qr.mjs` menulis format yang sama.
+ * Kode ketik (`SPOT-A-ORGANIK`) hanya cadangan saat kamera tidak bisa dipakai, dan tercetak di bawah QR.
  */
 export interface ScanTarget {
   locationId: string;
@@ -42,4 +43,23 @@ export function buildScanUrl(base: string, target: ScanTarget): string {
   url.searchParams.set(QR_PARAM_LOCATION, target.locationId);
   url.searchParams.set(QR_PARAM_BIN, target.category);
   return url.toString();
+}
+
+const binSlug = (category: BinCategory) => category.replace(/_/g, "-");
+
+/** Kode ketik satu tong, misalnya `SPOT-A-PLASTIK-KERTAS`. `scripts/generate-qr.mjs` mencetak kode yang sama. */
+export function manualCodeOf(target: ScanTarget): string {
+  return `${target.locationId}-${binSlug(target.category)}`.toUpperCase();
+}
+
+/** Huruf besar atau kecil, spasi, dan garis bawah dimaafkan. Null jika bukan kode tong yang sah. */
+export function parseManualCode(text: string): ScanTarget | null {
+  const code = text.trim().toLowerCase().replace(/[\s_]+/g, "-").replace(/-+/g, "-");
+  for (const { id } of BIN_LIST) {
+    const suffix = `-${binSlug(id)}`;
+    if (!code.endsWith(suffix)) continue;
+    const locationId = code.slice(0, -suffix.length);
+    return LOCATION_ID.test(locationId) ? { locationId, category: id } : null;
+  }
+  return null;
 }

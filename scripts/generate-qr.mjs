@@ -3,6 +3,8 @@
 //
 // Isi tiap QR adalah tautan ke halaman scan, bentuknya sama dengan lib/qr.ts:
 //   https://<domain>/scan?lokasi=spot-a&tong=organik
+// Di bawah tiap QR tercetak juga kode ketik (SPOT-A-ORGANIK) untuk cadangan saat kamera ponsel tidak bisa
+// dipakai. Bentuknya sama dengan manualCodeOf di lib/qr.ts.
 //
 // Pemakaian, setelah aplikasi di-deploy dan alamat https-nya sudah pasti:
 //   npm run qr -- --base https://eco-waste-corner.vercel.app
@@ -68,6 +70,8 @@ const scanUrl = (locationId, binId) => {
   return url.toString();
 };
 
+const manualCode = (locationId, binId) => `${locationId}-${binId.replace(/_/g, "-")}`.toUpperCase();
+
 const escapeHtml = (text) => text.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
 
 const outDir = resolve(option("--out") ?? "qr-print");
@@ -84,7 +88,7 @@ for (const location of locations) {
     const svg = await QRCode.toString(url, { ...QR_OPTIONS, type: "svg" });
     writeFileSync(join(outDir, `${name}.svg`), svg);
     await QRCode.toFile(join(outDir, `${name}.png`), url, { ...QR_OPTIONS, scale: 16 });
-    cards.push({ location, bin, url, svg });
+    cards.push({ location, bin, url, svg, code: manualCode(location.locationId, bin.id) });
   }
 }
 
@@ -99,6 +103,7 @@ const pages = locations
           <p class="where">${escapeHtml(location.name)}</p>
           <h2>${escapeHtml(card.bin.label)}</h2>
           <p class="how">Pindai dengan kamera ponsel, lalu ikuti langkahnya di aplikasi Eco Waste Corner UPJ.</p>
+          <p class="manual">Kamera bermasalah? Ketik kode ini di aplikasi:<strong>${escapeHtml(card.code)}</strong></p>
         </div>
         <div class="code">${card.svg}</div>
       </section>`,
@@ -109,7 +114,7 @@ const pages = locations
   .join("\n    ");
 
 const linkList = cards
-  .map((card) => `<li><strong>${escapeHtml(card.location.name)}, ${escapeHtml(card.bin.label)}</strong><br><code>${escapeHtml(card.url)}</code></li>`)
+  .map((card) => `<li><strong>${escapeHtml(card.location.name)}, ${escapeHtml(card.bin.label)}</strong><br><code>${escapeHtml(card.url)}</code><br>Kode ketik: <code>${escapeHtml(card.code)}</code></li>`)
   .join("");
 
 writeFileSync(
@@ -130,6 +135,8 @@ writeFileSync(
     .where { margin: 0; font-size: 12pt; font-weight: 700; }
     h2 { margin: 0; font-family: "Arial Narrow", Arial, sans-serif; font-size: 40pt; line-height: 1; font-weight: 800; }
     .how { margin: 0; font-size: 10pt; line-height: 1.35; }
+    .manual { margin: 0; font-size: 9pt; line-height: 1.35; }
+    .manual strong { display: block; margin-top: 0.1cm; font-family: "Courier New", monospace; font-size: 11pt; letter-spacing: 0.02em; white-space: nowrap; }
     .code { background: #fff; padding: 0.4cm; border-left: 3px solid #12182b; }
     .code svg { display: block; width: 100%; height: 100%; }
     .links { width: 21cm; margin: 0 auto; padding: 1cm 1.5cm; font-size: 10pt; }
@@ -150,6 +157,6 @@ writeFileSync(
 
 console.log(`Dibuat ${cards.length} kode QR di ${outDir}\n`);
 for (const card of cards) {
-  console.log(`${card.location.name.padEnd(32)} ${card.bin.label.padEnd(17)} ${card.url}`);
+  console.log(`${card.location.name.padEnd(32)} ${card.bin.label.padEnd(17)} ${card.code.padEnd(24)} ${card.url}`);
 }
 console.log("\nBuka index.html di browser, lalu cetak (ukuran kertas A4, skala 100%, aktifkan 'background graphics').");

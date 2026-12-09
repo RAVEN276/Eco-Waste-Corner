@@ -2,8 +2,8 @@
 
 Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence Partitioning* dan *Boundary Value Analysis* untuk aplikasi **Eco Waste Corner UPJ**. Pengujian dibagi menjadi dua kelompok:
 
-1. **Pengujian Otomatis Browser & API (`BB-01` s.d. `BB-13`)**: dijalankan dengan Playwright (`npm run test:e2e`) pada build produksi (`next build` + `next start`).
-2. **Pengujian Manual Terautentikasi & Perangkat Fisik (`BB-14` s.d. `BB-34`)**: skenario yang membutuhkan akun Firebase Auth aktif, izin kamera fisik/QR cetak, atau kunci `GEMINI_API_KEY` server.
+1. **Pengujian Otomatis Browser & API (`BB-01` s.d. `BB-13`, `BB-35`, dan `BB-36`)**: dijalankan dengan Playwright (`npm run test:e2e`) pada build produksi (`next build` + `next start`).
+2. **Pengujian Manual Terautentikasi & Perangkat Fisik (`BB-14` s.d. `BB-34` dan `BB-37`)**: skenario yang membutuhkan akun Firebase Auth aktif, izin kamera fisik/QR cetak, atau kunci `GEMINI_API_KEY` server.
 
 ---
 
@@ -11,17 +11,18 @@ Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence 
 
 - Perintah: `npm run test:e2e`
 - Lingkungan: Chromium Desktop (`Playwright`), server produksi lokal (`127.0.0.1:3100`)
-- Hasil terakhir: **13 dari 13 skenario LULUS (`13 passed` dalam `15.2s`)**
-- Folder screenshot hasil uji: `docs/screenshots/black-box/` (`BB-01` s.d. `BB-11`; `BB-12` dan `BB-13` adalah uji HTTP API tanpa halaman UI)
+- Hasil terakhir: **15 dari 15 skenario LULUS (`15 passed` dalam `15.7s`)**
+- Folder screenshot hasil uji: `docs/screenshots/black-box/` (`BB-01` s.d. `BB-11`; `BB-12` dan `BB-13` adalah uji HTTP API tanpa halaman UI, `BB-35` dan `BB-36` tidak punya tangkapan layar tetap)
 - Berkas skrip uji:
   - `tests/black-box/landing-and-edu.spec.ts` (`BB-01` s.d. `BB-04`)
   - `tests/black-box/navigation-and-pages.spec.ts` (`BB-05` s.d. `BB-08`)
   - `tests/black-box/login-validation.spec.ts` (`BB-09` s.d. `BB-11`)
   - `tests/black-box/api-classify-waste.spec.ts` (`BB-12` s.d. `BB-13`)
+  - `tests/black-box/motion-and-nav.spec.ts` (`BB-35` s.d. `BB-36`, gerak dinyalakan, tidak dikurangi)
 
 ---
 
-## 1. Kasus Uji Otomatis (`BB-01` s.d. `BB-13`)
+## 1. Kasus Uji Otomatis (`BB-01` s.d. `BB-13`, `BB-35`, `BB-36`)
 
 | ID | Modul / Halaman | Skenario & Input Uji | Hasil yang Diharapkan | Hasil Aktual | Bukti Screenshot | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -38,6 +39,8 @@ Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence 
 | `BB-11` | Lupa Kata Sandi (`/login`) | Klik `Lupa kata sandi?`, submit kosong, lalu klik `Kembali` | Form reset muncul, validasi email bekerja, tombol `Kembali` mengembalikan form login | Sesuai alur reset & kembali | [BB-11](screenshots/black-box/BB-11-lupa-sandi.png) | **LULUS** |
 | `BB-12` | API Klasifikasi (`/api/classify-waste`) | Kirim `GET /api/classify-waste` | Menolak metode selain `POST` dengan status HTTP `405` | Status `405` diterima | Uji API (tanpa UI) | **LULUS** |
 | `BB-13` | API Klasifikasi (`/api/classify-waste`) | Kirim `POST` tanpa header `Authorization` | Menolak akses tidak terautentikasi (`401`) atau API belum dikonfigurasi (`503`), tidak pernah `500` | Status `401` atau `503` diterima | Uji API (tanpa UI) | **LULUS** |
+| `BB-35` | Beranda (`/#edukasi`) | Dengan gerak menyala: buka `/tentang-logo` lalu klik `Edukasi` di navbar. Lalu buka `/`, klik `Peta`, kemudian klik `Edukasi` (halaman beranda yang tersembunyi dimunculkan lagi) | Judul, tiga kolom tong (`opacity` `1`), dan angka poin dasar `3`, `5`, `2` selesai tampil dan sama dengan angka di Hero; angka tidak tersangkut di `0` atau berhenti di tengah hitungan | Sesuai angka akhir `3`, `5`, `2` dan semua kolom tampil penuh | Uji otomatis (tanpa screenshot tetap) | **LULUS** |
+| `BB-36` | Navbar (`SectionLink`) | Data halaman (RSC) ditahan 3 detik, lalu klik `Peta` di navbar | Selama alamat masih `/`, tautan `Peta` sudah berubah warna dan penanda `data-pending` menyala; setelah pindah ke `/map` penanda hilang | Sesuai penanda menyala saat menunggu dan hilang setelah pindah | Uji otomatis (tanpa screenshot tetap) | **LULUS** |
 
 ---
 
@@ -78,7 +81,7 @@ Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence 
 
 ---
 
-## 3. Kasus Uji Manual End-to-End (`BB-14` s.d. `BB-34`)
+## 3. Kasus Uji Manual End-to-End (`BB-14` s.d. `BB-34` dan `BB-37`)
 
 Gunakan tabel ini untuk verifikasi manual di browser dengan Firebase Auth, kamera ponsel/webcam, dan konsol admin.
 
@@ -104,6 +107,7 @@ Gunakan tabel ini untuk verifikasi manual di browser dengan Firebase Auth, kamer
 | `BB-24` | Penalti Otomatis Salah Tong & Foto Ganda | Kirim barang kategori lain (misal sampah residu di QR organik) atau foto yang identik dengan scan sebelumnya | Saldo berkurang maks `-3` (batas minimum `0`), scan berstatus `Penalti`, muncul blokir scan `15 menit` (`penaltyUntil`) | `[ ]` |
 | `BB-25` | Analisis Foto ML Lokal & Fallback Gemini | Scan QR `Organik`, foto gelas plastik/sampah non-organik yang membuat ONNX lokal ragu atau memicu Gemini | `GuessNotice` menampilkan nama objek terdeteksi; jika masuk kategori tong lain dengan keyakinan `>= 70%`, tombol `Lanjut ke kuis` ditahan sampai foto ulang | `[ ]` |
 | `BB-34` | Urutan Langkah Scan (`/scan`) | Pindai QR sah lalu lanjutkan sampai selesai: klik `Lanjut ke foto bukti`, ambil foto dan pilih barang, klik `Lanjut ke kuis`, jawab 2 soal, klik `Kirim dan klaim poin`. Ulangi dengan tombol `Kembali ke pindai QR` dari langkah foto dan dari langkah kuis | Penanda langkah berurutan `Pindai QR`, `Foto bukti`, `Kuis kilat`, `Hasil`; scan baru tercatat hanya setelah soal terakhir dijawab; kembali ke pindai QR membuang foto, pilihan barang, dan jawaban kuis | `[ ]` |
+| `BB-37` | Kode Ketik Cadangan (`/scan`) | Di perangkat tanpa kamera, atau dengan izin kamera ditolak, buka `/scan` lalu ketik kode yang tercetak di bawah QR (misalnya `SPOT-A-ORGANIK`). Uji juga huruf kecil, kode ngawur (`kode-ngawur`), lokasi tak dikenal (`SPOT-Z-ORGANIK`), kolom kosong, dan tautan QR yang ditempel. Ulangi dengan kamera yang berfungsi | Form `Ketik kode tong` hanya muncul saat kamera bermasalah (tidak saat kamera menyala); kode sah mengunci lokasi + tong seperti hasil pindai QR lalu lanjut lewat `Lanjut ke foto bukti`; kolom kosong, kode ngawur, dan lokasi tak dikenal menampilkan pesan galat tanpa mengunci apa pun | `[ ]` |
 
 ### C. Penukaran Poin JSDP & Riwayat
 

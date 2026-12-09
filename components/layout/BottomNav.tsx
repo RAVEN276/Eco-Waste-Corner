@@ -38,10 +38,10 @@ export function BottomNav() {
                 className={cn(
                   "flex min-h-14 items-center justify-center px-1 font-display text-lg font-extrabold sm:text-xl",
                   item.primary
-                    ? "bg-cobalt text-white active:bg-cobalt-deep"
+                    ? "bg-cobalt text-white active:bg-cobalt-deep has-[[data-pending]]:bg-cobalt-deep"
                     : active
                       ? "bg-pick text-on-pick"
-                      : "active:bg-cobalt-soft",
+                      : "active:bg-cobalt-soft has-[[data-pending]]:bg-pick has-[[data-pending]]:text-on-pick",
                 )}
               >
                 <span className="truncate">{item.label}</span>

@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { BinArt } from "@/components/art/BinArt";
+import { ManualCodeForm } from "@/components/scan/ManualCodeForm";
 import { QrScanner } from "@/components/scan/QrScanner";
 import { Button } from "@/components/ui/Button";
 import { CheckIcon } from "@/components/ui/Icons";
 import { ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
 import { BINS } from "@/lib/data/bins";
-import { parseQrText, type ScanTarget } from "@/lib/qr";
+import { manualCodeOf, parseManualCode, parseQrText, type ScanTarget } from "@/lib/qr";
 import { BASE_POINTS } from "@/lib/scoring";
 import type { CampusLocation } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,19 @@ export function ScanStep({
     setNotice(null);
     onTarget(found);
   };
+
+  // Cadangan saat kamera tidak bisa dipakai. Kodenya diperiksa sama ketatnya dengan isi QR.
+  const handleManualCode = (text: string): string | null => {
+    const found = parseQrText(text) ?? parseManualCode(text);
+    if (!found) return "Kode itu bukan kode tong. Periksa kode di bawah QR, atau pindai QR-nya.";
+    if (locationsStatus !== "loading" && !locations.some((item) => item.locationId === found.locationId)) {
+      return "Lokasi pada kode itu tidak ada di daftar. Periksa lagi kodenya.";
+    }
+    setNotice(null);
+    onTarget(found);
+    return null;
+  };
+  const manualExample = locations[0] ? manualCodeOf({ locationId: locations[0].locationId, category: "organik" }) : null;
 
   return (
     <div className="space-y-8">
@@ -132,6 +146,11 @@ export function ScanStep({
               validateText={(text) => parseQrText(text) !== null}
               onDetect={handleDetect}
               onRetry={() => setScannerKey((n) => n + 1)}
+              problemFallback={
+                <div className="pt-6">
+                  <ManualCodeForm example={manualExample} onSubmit={handleManualCode} />
+                </div>
+              }
             />
           </div>
           <p className="text-sm text-muted">{NATIVE_CAMERA_HINT}</p>

@@ -56,6 +56,7 @@ export function WasteCategories() {
               <p className="relative z-10 mt-auto flex items-baseline gap-2 pt-4 md:mt-0 md:self-end">
                 <CountUp
                   value={BASE_POINTS[bin.id]}
+                  delay={index * 0.14}
                   className="font-display text-5xl font-extrabold leading-none"
                 />
                 <span className="text-sm font-bold">poin dasar</span>

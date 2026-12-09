@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CameraPanel } from "@/components/scan/CameraPanel";
 import { useCameraStream } from "@/hooks/useCameraStream";
 
@@ -156,10 +156,12 @@ interface QrScannerProps {
   /** Bila diisi, animasi fokus/zoom hanya berjalan ketika QR yang terbaca lolos pemeriksaan ini. */
   validateText?: (text: string) => boolean;
   onRetry: () => void;
+  /** Tampil di bawah kamera hanya saat kamera tidak bisa dipakai (ditolak, tidak ada, atau bukan https). */
+  problemFallback?: ReactNode;
 }
 
 /** Memakai BarcodeDetector bawaan browser bila tersedia, dan jatuh ke jsQR dengan crop tengah saat fallback. */
-export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
+export function QrScanner({ onDetect, validateText, onRetry, problemFallback }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const status = useCameraStream(videoRef);
@@ -356,6 +358,8 @@ export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
     };
   }, [status]);
 
+  const cameraProblem = status === "denied" || status === "unavailable" || status === "insecure";
+
   const videoStyle = focus
     ? {
         transform: `scale(${focus.videoScale})`,
@@ -391,6 +395,7 @@ export function QrScanner({ onDetect, validateText, onRetry }: QrScannerProps) {
           {focus ? "QR terbaca." : "Arahkan kamera ke kode QR di tong. Pastikan seluruh kode masuk bingkai."}
         </p>
       </CameraPanel>
+      {cameraProblem ? problemFallback : null}
     </div>
   );
 }

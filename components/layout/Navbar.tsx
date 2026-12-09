@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { LinkPending } from "@/components/layout/LinkPending";
 import { ScrollProgress } from "@/components/layout/ScrollProgress";
 import { SectionLink } from "@/components/layout/SectionLink";
 import { useSignOut } from "@/hooks/useSignOut";
@@ -67,7 +68,7 @@ function PointsChip({ poin, className }: { poin: number; className?: string }) {
       href="/dashboard"
       aria-label={`Poin kamu: ${poin}. Buka dashboard`}
       className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-ctl bg-pick px-3 text-on-pick hover:bg-pick-hover",
+        "inline-flex min-h-11 items-center gap-2 rounded-ctl bg-pick px-3 text-on-pick hover:bg-pick-hover has-[[data-pending]]:bg-pick-hover",
         className,
       )}
     >
@@ -77,6 +78,7 @@ function PointsChip({ poin, className }: { poin: number; className?: string }) {
       <span aria-hidden="true" className="text-xs font-bold">
         poin
       </span>
+      <LinkPending />
     </Link>
   );
 }
@@ -128,7 +130,9 @@ export function Navbar() {
                   aria-current={active ? (link.href === "/#edukasi" ? "location" : "page") : undefined}
                   className={cn(
                     "inline-flex min-h-11 items-center border-b-[3px] px-3 text-sm font-bold transition-colors duration-150",
-                    active ? "border-link text-link" : "border-transparent hover:border-line",
+                    active
+                      ? "border-link text-link"
+                      : "border-transparent hover:border-line has-[[data-pending]]:border-link has-[[data-pending]]:text-link",
                   )}
                 >
                   {link.label}
@@ -147,8 +151,12 @@ export function Navbar() {
               </Button>
             </>
           ) : (
-            <Link href="/login" className={buttonClasses("primary", "md", "max-md:hidden")}>
+            <Link
+              href="/login"
+              className={buttonClasses("primary", "md", "max-md:hidden has-[[data-pending]]:bg-cobalt-deep")}
+            >
               Masuk
+              <LinkPending />
             </Link>
           )}
         </div>

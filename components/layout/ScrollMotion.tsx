@@ -29,6 +29,12 @@ const LOOKAHEAD = 0.1;
 // mencegah animasi diulang berkali-kali oleh geser kecil bolak-balik di dekat tepi layar.
 const RESET_MARGIN = 0.3;
 
+// Posisi dicek ulang setelah halaman dibuka atau berpindah, untuk menangkap gulir otomatis ke
+// #bagian dan tata letak yang baru settle di perangkat lambat. Pemeriksaan bagian yang tertahan
+// jalan setelah gulir diam selama jeda ini.
+const SETTLE_DELAYS_MS = [150, 400, 900, 1800];
+const HEAL_DELAY_MS = 250;
+
 // Status tiap bagian disimpan di memori, bukan di atribut DOM: menulis atribut ke elemen yang
 // belum selesai dihidrasi React menimbulkan galat hidrasi. Tanpa entri berarti "belum disentuh".
 const state = new WeakMap<Element, "in" | "out">();
@@ -59,6 +65,7 @@ export function ScrollMotion() {
 
   useEffect(() => {
     let frame = 0;
+    let healTimer = 0;
     let allowPause = true;
     let targetsDirty = true;
     let targets: Element[] = [];
@@ -98,16 +105,39 @@ export function ScrollMotion() {
 
       for (const [el, next] of changes) {
         state.set(el, next === "out" ? "out" : "in");
-        for (const animation of entranceAnimations(el)) {
-          if (next === "out") {
-            animation.pause();
-            animation.currentTime = 0;
-          } else if (next === "show") {
-            animation.finish();
-          } else {
-            animation.currentTime = 0;
-            animation.play();
+        // Satu animasi yang gagal tidak boleh menghentikan bagian lain.
+        try {
+          for (const animation of entranceAnimations(el)) {
+            if (next === "out") {
+              animation.pause();
+              animation.currentTime = 0;
+            } else if (next === "show") {
+              animation.finish();
+            } else {
+              animation.currentTime = 0;
+              animation.play();
+            }
           }
+        } catch {
+          // Bagian ini tetap tampil dengan animasi bawaannya.
+        }
+      }
+
+      // Setelah gulir berhenti, pastikan tidak ada bagian di layar yang tertahan dijeda.
+      window.clearTimeout(healTimer);
+      healTimer = window.setTimeout(heal, HEAL_DELAY_MS);
+    };
+
+    // Bagian yang sudah dianggap tampil dan ada di layar tidak boleh punya animasi masuk yang dijeda.
+    // Kalau terjadi (misalnya animasinya dibuat ulang saat halaman muncul lagi), putar lagi.
+    const heal = () => {
+      const viewport = window.innerHeight;
+      for (const el of targets) {
+        if (state.get(el) !== "in") continue;
+        const { top, bottom, width, height } = el.getBoundingClientRect();
+        if ((width === 0 && height === 0) || bottom <= 0 || top >= viewport) continue;
+        for (const animation of entranceAnimations(el)) {
+          if (animation.playState === "paused") animation.play();
         }
       }
     };
@@ -119,6 +149,11 @@ export function ScrollMotion() {
       allowPause = false;
       schedule();
     };
+    // Lompat ke #bagian atau kembali lewat riwayat menggulir halaman tanpa lewat gulir pengguna.
+    const scheduleAfterJump = () => {
+      targetsDirty = true;
+      schedule();
+    };
 
     schedule();
     const root = document.getElementById("konten-utama") ?? document.body;
@@ -128,18 +163,23 @@ export function ScrollMotion() {
     });
     observer.observe(root, { childList: true, subtree: true });
 
-    // Sekali lagi setelah tata letak dan font settle, supaya posisi awalnya akurat.
-    const settle = window.setTimeout(() => {
-      targetsDirty = true;
-      schedule();
-    }, 400);
+    // Beberapa kali lagi setelah tata letak, font, dan gulir otomatis ke #bagian settle, supaya
+    // posisi bagian akurat walau perangkat lambat.
+    const settle = SETTLE_DELAYS_MS.map((ms) => window.setTimeout(scheduleAfterJump, ms));
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", scheduleWithoutPause);
+    window.addEventListener("hashchange", scheduleAfterJump);
+    window.addEventListener("popstate", scheduleAfterJump);
+    window.addEventListener("pageshow", scheduleAfterJump);
     return () => {
       observer.disconnect();
-      window.clearTimeout(settle);
+      settle.forEach((id) => window.clearTimeout(id));
+      window.clearTimeout(healTimer);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", scheduleWithoutPause);
+      window.removeEventListener("hashchange", scheduleAfterJump);
+      window.removeEventListener("popstate", scheduleAfterJump);
+      window.removeEventListener("pageshow", scheduleAfterJump);
       if (frame) cancelAnimationFrame(frame);
     };
   }, [pathname]);

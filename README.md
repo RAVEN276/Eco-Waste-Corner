@@ -51,7 +51,7 @@ Di kampus tersedia dua titik stasiun pilah (**Spot A: Dekat Pantry Kantin** dan 
 [1] Datang ke Stasiun Pilah (Spot A / Spot B)
        │
        ▼
-[2] Pindai QR di Tong (lokasi & kategori tong terbaca otomatis, tanpa pilihan manual)
+[2] Pindai QR di Tong (lokasi & kategori tong terbaca otomatis; kode ketik di bawah QR hanya cadangan saat kamera bermasalah)
        │
        ▼
 [3] Ambil Foto Bukti Langsung via Kamera & Pilih Jenis Sampah (cek ML lokal + fallback Gemini sesuai tong)
