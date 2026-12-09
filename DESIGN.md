@@ -17,7 +17,7 @@ Motif yang diulang: **tong berkode warna**, digambar sendiri di `components/art/
 - `StationScene`: tiga tong di atas lantai. Di hero dan login, satu barang jatuh ke slot tiap tong, sekali, lalu diam.
 - `BinDrop`: satu tong dengan barangnya, dipakai di hasil scan yang sah.
 - `BinArt`: satu tong statis, dipakai di panduan, kartu hasil bacaan QR di langkah scan, dan latihan memilah.
-- `ItemArt` (`components/art/ItemArt.tsx`): 30 gambar barang, satu untuk tiap barang di kamus (`WASTE_ITEMS`), dipakai saat barang jatuh ke tong di latihan memilah dan di hasil scan. Digambar sendiri dengan garis ink tebal dan bidang rata seperti tong. Warna isinya hanya warna tong tempat barang itu masuk (hijau, kuning, abu), ditambah putih dan hitam, jadi palet tidak bertambah. Karena itu gambar barang tidak boleh tampil sebelum jawaban dipilih: warnanya membocorkan tong yang benar. Detail di atas isian tetap (putih, kuning) memakai `stroke-night`. Barang tanpa gambar khusus jatuh ke gambar per kategori.
+- `ItemArt` (`components/art/ItemArt.tsx`): 30 gambar barang, satu untuk tiap barang di kamus (`WASTE_ITEMS`), dipakai saat barang jatuh ke tong di latihan memilah dan di hasil scan. Digambar sendiri dengan garis ink tebal dan bidang rata seperti tong. Warna isinya hanya warna tong tempat barang itu masuk (hijau tua, kuning, merah), ditambah putih dan hitam, jadi palet tidak bertambah. Karena itu gambar barang tidak boleh tampil sebelum jawaban dipilih: warnanya membocorkan tong yang benar. Detail di atas isian tetap (putih, kuning) memakai `stroke-night`. Barang tanpa gambar khusus jatuh ke gambar per kategori.
 
 Gambar ini dekoratif (`aria-hidden`). Informasi yang sama selalu ada sebagai teks di dekatnya (nama tong dan poin dasar). Ilustrasinya langsung menunjukkan produknya, bukan ilustrasi stok.
 
@@ -38,17 +38,19 @@ Inti: `cobalt` (merek dan aksi utama) dan `ink` (teks dan permukaan gelap) di at
 | `cobalt` | #2438A6 | latar hero, tombol utama, tautan | putih 9.6:1, 8.7:1 di paper |
 | `cobalt-deep` | #18277C | hover dan active | putih 13.0:1 |
 | `cobalt-soft` | #E4E8F8 | latar bagian latihan, pilihan terpilih | ink 14.4:1 |
-| `organik` | #1E7A4B | tong organik | putih 5.3:1 |
+| `organik` | #166534 | tong organik (hijau tua) | putih 7.1:1 |
 | `organik-soft` | #DDF1E5 | latar lembut organik | ink 14.9:1 |
 | `kertas` | #F4B81E | tong plastik/kertas | ink 9.8:1 (selalu blok terisi, jangan jadi teks di latar terang) |
 | `kertas-soft` | #FCEFC4 | latar lembut plastik/kertas | ink 15.4:1 |
-| `residu` | #363C4A | tong residu | putih 11.0:1 |
-| `residu-soft` | #E4E6EB | latar lembut residu | ink 14.1:1 |
+| `residu` | #CC2B2B | tong residu (merah) | putih 5.3:1, 4.8:1 di paper |
+| `residu-soft` | #FBDADA | latar lembut residu | ink 13.6:1 |
 | `brick` | #B42318 | status saja: galat, penalti | putih 6.6:1 |
 | `brick-soft` | #FBE9E7 | latar peringatan | brick-ink 9.1:1 |
 | `brick-ink` | #7A1810 | teks di atas brick-soft | 9.1:1 |
 
-Teks kecil di latar terang memakai `ink`, `muted`, `cobalt`, atau `organik`. `kertas` tidak pernah dipakai sebagai teks atau garis di latar putih (1.8:1).
+Teks kecil di latar terang memakai `ink`, `muted`, `cobalt`, atau `organik`. `kertas` tidak pernah dipakai sebagai teks atau garis di latar putih (1.8:1). `residu` hanya blok terisi dengan teks putih, tidak jadi teks kecil.
+
+`residu` (merah tong) dan `brick` (merah status) sama-sama merah, jadi keduanya tidak boleh bertukar tugas: `residu` hanya untuk kategori tong, `brick` hanya untuk galat dan penalti. Tong residu selalu membawa namanya sebagai teks, sehingga merahnya tidak pernah menjadi satu-satunya penanda.
 
 ## Tipografi
 

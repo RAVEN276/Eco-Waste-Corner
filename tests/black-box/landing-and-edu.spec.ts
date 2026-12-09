@@ -54,7 +54,7 @@ test.describe("Black-Box: Beranda & Edukasi", () => {
     const firstChoice = section.locator("button").filter({ hasNotText: "Acak ulang" }).first();
     await firstChoice.click();
 
-    await expect(section.getByText("Masuk ke tong")).toBeVisible();
+    await expect(section.getByText("Masuk ke tong", { exact: true })).toBeVisible();
     await expect(section.getByRole("button", { name: "Soal berikutnya" })).toBeVisible();
     await section.screenshot({ path: `${SHOT_DIR}/BB-02-cek-cepat.png` });
 

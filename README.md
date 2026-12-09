@@ -80,7 +80,7 @@ Di kampus tersedia dua titik stasiun pilah (**Spot A: Dekat Pantry Kantin** dan 
 | `/` | Beranda | Penjelasan aturan poin, cek cepat, kamus jenis sampah, dan latihan memilah interaktif |
 | `/login` | Autentikasi | Masuk dengan Google atau Email/Password, daftar langsung aktif, dan lupa kata sandi |
 | `/scan` | Alur Pemilahan | Pemindai QR (`BarcodeDetector` + `jsQR`), pemilihan barang, kamera bukti dengan analisis ML/Gemini, lalu kuis per kategori |
-| `/map` | Peta Kampus | Denah skematik lokasi stasiun pilah lengkap dengan koordinat dan panduan rute jalan kaki |
+| `/map` | Peta Kampus | Kartu per lokasi stasiun pilah berisi foto area, keterangan, dan tombol ke halaman scan |
 | `/tentang-logo` | Tentang Logo | Filosofi bentuk, elemen, makna warna, dan pedoman identitas logo Eco Waste Corner |
 | `/dashboard` | Dasbor Pengguna | Profil mahasiswa (nama & prodi), saldo `poin` & `poin JSDP`, panel penukaran, lencana, riwayat scan, dan riwayat penukaran |
 | `/admin` | Konsol Admin | Tinjauan scan + foto bukti, CRUD kamus & soal cek cepat (`wasteItems`), serta kelola pengguna (poin, penalti, nonaktif/hapus) untuk akun Google admin |
@@ -230,7 +230,7 @@ Apabila data koleksi kosong, kurang dari 2 soal valid per kategori, atau gagal d
 | `users/{uid}` | `uid`, `email`, `nama`, `prodi`, `poin`, `poinJSDP`, `totalScan`, `cooldownUntil`, `penaltyUntil`, `penaltyNote`, `penaltyUpdatedAt`, `penaltyUpdatedBy`, `disabled`, `disabledReason`, `disabledAt`, `createdAt` |
 | `exchanges/{exchangeId}` | `exchangeId`, `userId`, `poinSpent`, `jsdpGained`, `timestamp` |
 | `scans/{scanId}` | `scanId`, `userId`, `categoryBin`, `location`, `locationName`, `photoUrl`, `photoHash`, `itemType`, `quizAnswered`, `quizCorrect`, `quizTotal`, `pointsEarned`, `status` (`verified`, `unverified`, `penalized`), `penaltyReason`, `timestamp`, `mlSuggestion`, `quizAnswers`, `review` |
-| `locations/{locationId}` | `locationId`, `name`, `coordinates` (`x`, `y` dalam persen), `imageUrl` (foto area, path di `public/lokasi/`), `description`, `routeSteps` |
+| `locations/{locationId}` | `locationId`, `name`, `coordinates` (`x`, `y` dalam persen) dan `routeSteps` (tersimpan, belum ditampilkan sejak denah dan dialog rute dihapus), `imageUrl` (foto area, path di `public/lokasi/`), `description` |
 | `quizQuestions/{questionId}` | `category`, `question`, `options`, `answerIndex`, `explanation` |
 | `wasteItems/{itemId}` | `id`, `label`, `category`, `question`, `choices`, `correctIndex`, `reason`, `deleted`, `updatedAt`, `updatedBy` |
 | `scanPhotos/{scanId}` | `scanId`, `userId`, `mime`, `dataUrl`, `timestamp` |
@@ -259,7 +259,7 @@ Setiap kode QR berisi tautan langsung ke halaman scan, misalnya `https://eco-was
 Langkah mencetak QR:
 1. Deploy aplikasi terlebih dahulu agar URL produksi aktif.
 2. Jalankan `npm run qr -- --base https://eco-waste-corner.vercel.app`.
-3. Buka `qr-print/index.html` untuk lembar cetak A4 (gunakan skala 100% dan aktifkan *background graphics*), atau gunakan berkas `.svg` dan `.png` per tong yang ikut dihasilkan di folder `qr-print/`.
+3. Buka berkas `.html` tiap tong di `qr-print/` (misalnya `spot-a_organik.html`) lalu cetak di A4 potret, skala 100%. Satu berkas satu kartu: nama tong di atas, QR di tengah, kode ketik di bawah. Berkas `.svg` dan `.png` per tong (hanya QR-nya) ikut dihasilkan untuk percetakan.
 4. Tempel di masing-masing tong lalu uji pindai satu per satu.
 
 ### Foto Bukti (`scanPhotos`)
@@ -324,7 +324,7 @@ Secara default email reset kata sandi dikirim dari `noreply@<authDomain>` yang t
 | `docs/` | Dokumentasi dan bukti tangkapan layar Black-Box Testing (`black-box-testing.md`, `screenshots/black-box/`) |
 | `tests/` | Skrip pengujian E2E Black-Box Playwright (`tests/black-box/*.spec.ts`) |
 | `scripts/` | Skrip CLI pemeliharaan: `seed-firestore.mjs`, `generate-qr.mjs`, `reset-accounts.mjs`, dan `clear-history.mjs` |
-| `public/` | Aset publik termasuk logo utama (`brand-logo.png`), aset filosofi logo (`logo/`), dan model ML (`models/sampah-v3.onnx`, `sampah-v3.labels.json`) |
+| `public/` | Aset publik termasuk logo utama (`brand-logo.png`), aset filosofi logo (`logo/`), foto area lokasi tong (`lokasi/`), dan model ML (`models/sampah-v3.onnx`, `sampah-v3.labels.json`) |
 | `DESIGN.md` | Arah visual, aturan kontras warna, tipografi, dan dial desain proyek |
 | `firestore.rules` | Aturan keamanan Firestore untuk kontrol akses pengguna, admin, transaksi poin, dan penukaran |
 
@@ -337,7 +337,7 @@ Secara default email reset kata sandi dikirim dari `noreply@<authDomain>` yang t
 - **Perhitungan poin awal berjalan di klien**: Scan pertama (saat cooldown `5 menit` kosong) dengan foto bukti langsung menambahkan poin ke saldo (`firestore.rules` membatasi maks `+7` per scan dengan verifikasi `get`/`getAfter` dan mengunci kurs penukaran); scan saat jeda aktif atau tanpa foto menunggu persetujuan admin.
 - **Verifikasi identitas mahasiswa belum otomatis**: Siapa pun dengan email apa pun dapat mendaftar, sementara nama dan prodi diisi mandiri di dashboard.
 - **Potensi pemindaian QR jarak jauh**: Tautan QR bersifat statis sehingga dapat difoto atau diketik manual; penahan saat ini mengandalkan foto kamera bukti, jeda mode instan `5 menit` (sehingga scan berulang harus lewat admin), blokir penalti `15 menit`, dan tinjauan admin.
-- **Denah peta bersifat skematik**: Foto area stasiun pilah dan langkah rute diisi pengelola lewat Firestore.
+- **Foto dan keterangan lokasi diisi manual**: Foto area ada di `public/lokasi/` dan keterangannya di `seed.json`. Setelah mengubahnya, jalankan `npm run seed` supaya dokumen `locations` di Firestore ikut berubah. Koordinat dan langkah rute masih tersimpan tetapi belum dipakai halaman peta.
 
 ### Saran Pengembangan Selanjutnya
 

@@ -33,8 +33,8 @@
   --c-cobalt-press: #cfd6f2;
   --c-organik-soft: #ddf1e5;
   --c-kertas-soft: #fcefc4;
-  --c-residu: #363c4a;
-  --c-residu-soft: #e4e6eb;
+  --c-residu: #cc2b2b;
+  --c-residu-soft: #fbdada;
   --c-brick-soft: #fbe9e7;
   --c-brick-ink: #7a1810;
   --c-brick-text: #b42318;
@@ -75,7 +75,7 @@
   --color-tint: #e4e8f8;
   --color-tint-press: #cfd6f2;
 
-  --color-organik: #1e7a4b;
+  --color-organik: #166534;
   --color-organik-soft: var(--c-organik-soft);
   --color-kertas: #f4b81e;
   --color-kertas-soft: var(--c-kertas-soft);

@@ -4,7 +4,7 @@ import type { BinCategory } from "@/lib/types";
 /*
  * Gambar barang buatan sendiri, satu untuk tiap barang di kamus (`WASTE_ITEMS`), digambar di dalam
  * kotak 30 x 38 dengan garis tebal ink dan bidang rata seperti tong. Warna isinya hanya warna tong
- * tempat barang itu seharusnya masuk (hijau, kuning, abu), ditambah putih dan hitam, supaya kode warna
+ * tempat barang itu seharusnya masuk (hijau tua, kuning, merah), ditambah putih dan hitam, supaya kode warna
  * tong tetap bermakna. Semua dekoratif; nama barangnya selalu ada sebagai teks di dekatnya.
  * Garis detail di atas isian tetap (putih, kuning) memakai `stroke-night`. Di atas isian lembut
  * (`-soft`) detail memakai `ink`.

@@ -10,7 +10,7 @@
 //   npm run qr -- --base https://eco-waste-corner.vercel.app
 //
 // Hasilnya ada di folder qr-print (tidak ikut git):
-//   index.html           lembar cetak A4, satu halaman per lokasi, buka di browser lalu cetak
+//   <lokasi>_<tong>.html kartu cetak A4, satu berkas per tong (nama tong, QR, kode ketik), buka di browser lalu cetak
 //   <lokasi>_<tong>.svg  vektor, tajam di ukuran berapa pun (disarankan untuk dicetak)
 //   <lokasi>_<tong>.png  gambar biasa, kalau percetakan meminta PNG
 //
@@ -53,11 +53,11 @@ if (baseUrl.protocol !== "https:" && !local) {
   process.exit(1);
 }
 
-// Sama dengan BINS di lib/data/bins.ts: id dipakai di tautan, warna mengikuti kode warna tong.
+// Sama dengan BINS di lib/data/bins.ts: id dipakai di tautan, label dicetak di atas QR.
 const BINS = [
-  { id: "organik", label: "Organik", fill: "#1E7A4B", text: "#FFFFFF" },
-  { id: "plastik_kertas", label: "Plastik / Kertas", fill: "#F4B81E", text: "#12182B" },
-  { id: "residu", label: "Residu", fill: "#363C4A", text: "#FFFFFF" },
+  { id: "organik", label: "Organik" },
+  { id: "plastik_kertas", label: "Plastik / Kertas" },
+  { id: "residu", label: "Residu" },
 ];
 
 const seed = JSON.parse(readFileSync(new URL("../lib/data/seed.json", import.meta.url), "utf8"));
@@ -92,71 +92,40 @@ for (const location of locations) {
   }
 }
 
-const pages = locations
-  .map((location) => {
-    const strips = cards
-      .filter((card) => card.location.locationId === location.locationId)
-      .map(
-        (card) => `
-      <section class="strip" style="--fill:${card.bin.fill};--on:${card.bin.text}">
-        <div class="label">
-          <p class="where">${escapeHtml(location.name)}</p>
-          <h2>${escapeHtml(card.bin.label)}</h2>
-          <p class="how">Pindai dengan kamera ponsel, lalu ikuti langkahnya di aplikasi Eco Waste Corner UPJ.</p>
-          <p class="manual">Kamera bermasalah? Ketik kode ini di aplikasi:<strong>${escapeHtml(card.code)}</strong></p>
-        </div>
-        <div class="code">${card.svg}</div>
-      </section>`,
-      )
-      .join("");
-    return `<div class="page">${strips}\n    </div>`;
-  })
-  .join("\n    ");
-
-const linkList = cards
-  .map((card) => `<li><strong>${escapeHtml(card.location.name)}, ${escapeHtml(card.bin.label)}</strong><br><code>${escapeHtml(card.url)}</code><br>Kode ketik: <code>${escapeHtml(card.code)}</code></li>`)
-  .join("");
-
-writeFileSync(
-  join(outDir, "index.html"),
-  `<!doctype html>
+// Satu berkas HTML per kode, isinya satu kartu saja: nama tong, QR, kode ketik. Buka, lalu cetak.
+const cardPage = (card) => `<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QR tong Eco Waste Corner UPJ</title>
+  <title>${escapeHtml(card.bin.label)} (${escapeHtml(card.code)}) - QR tong Eco Waste Corner UPJ</title>
   <style>
     @page { size: A4; margin: 1.5cm; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #f5f4ef; color: #12182b; font-family: Arial, Helvetica, sans-serif; }
-    .page { width: 21cm; margin: 0 auto; padding: 1.5cm; display: flex; flex-direction: column; gap: 0.5cm; break-after: page; }
-    .strip { display: grid; grid-template-columns: 1fr 8cm; height: 8.2cm; border: 3px solid #12182b; border-radius: 0.4cm; overflow: hidden; background: var(--fill); color: var(--on); }
-    .label { padding: 0.8cm; display: flex; flex-direction: column; justify-content: space-between; }
-    .where { margin: 0; font-size: 12pt; font-weight: 700; }
-    h2 { margin: 0; font-family: "Arial Narrow", Arial, sans-serif; font-size: 40pt; line-height: 1; font-weight: 800; }
-    .how { margin: 0; font-size: 10pt; line-height: 1.35; }
-    .manual { margin: 0; font-size: 9pt; line-height: 1.35; }
-    .manual strong { display: block; margin-top: 0.1cm; font-family: "Courier New", monospace; font-size: 11pt; letter-spacing: 0.02em; white-space: nowrap; }
-    .code { background: #fff; padding: 0.4cm; border-left: 3px solid #12182b; }
+    body { margin: 0; padding: 1.5cm 0; background: #f5f4ef; color: #12182b; font-family: Arial, Helvetica, sans-serif; }
+    .card { width: 12cm; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0.7cm; padding: 1cm 0.8cm; background: #fff; border: 1px dashed #12182b; }
+    h1 { margin: 0; font-size: 34pt; line-height: 1.1; font-weight: 800; white-space: nowrap; }
+    .code { width: 9cm; height: 9cm; }
     .code svg { display: block; width: 100%; height: 100%; }
-    .links { width: 21cm; margin: 0 auto; padding: 1cm 1.5cm; font-size: 10pt; }
-    .links code { word-break: break-all; }
-    @media print { body { background: none; } .page { padding: 0; width: auto; } .links { display: none; } }
+    .manual { margin: 0; font-family: "Courier New", monospace; font-size: 18pt; font-weight: 700; white-space: nowrap; }
+    @media print { body { padding: 0; background: none; } }
   </style>
 </head>
 <body>
-    ${pages}
-  <aside class="links">
-    <h3>Tautan di dalam kode (hanya tampil di layar, tidak ikut tercetak)</h3>
-    <ol>${linkList}</ol>
-  </aside>
+  <main class="card">
+    <h1>${escapeHtml(card.bin.label)}</h1>
+    <div class="code">${card.svg}</div>
+    <p class="manual">${escapeHtml(card.code)}</p>
+  </main>
 </body>
 </html>
-`,
-);
+`;
+for (const card of cards) {
+  writeFileSync(join(outDir, `${card.location.locationId}_${card.bin.id}.html`), cardPage(card));
+}
 
 console.log(`Dibuat ${cards.length} kode QR di ${outDir}\n`);
 for (const card of cards) {
   console.log(`${card.location.name.padEnd(32)} ${card.bin.label.padEnd(17)} ${card.code.padEnd(24)} ${card.url}`);
 }
-console.log("\nBuka index.html di browser, lalu cetak (ukuran kertas A4, skala 100%, aktifkan 'background graphics').");
+console.log("\nBuka berkas .html tiap tong di browser, lalu cetak (kertas A4 potret, skala 100%).");

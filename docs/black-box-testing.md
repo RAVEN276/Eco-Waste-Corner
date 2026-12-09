@@ -11,7 +11,7 @@ Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence 
 
 - Perintah: `npm run test:e2e`
 - Lingkungan: Chromium Desktop (`Playwright`), server produksi lokal (`127.0.0.1:3100`)
-- Hasil terakhir: **15 dari 15 skenario LULUS (`15 passed` dalam `21.8s`)**
+- Hasil terakhir: **15 dari 15 skenario LULUS (`15 passed` dalam `13.9s`)**
 - Folder screenshot hasil uji: `docs/screenshots/black-box/` (`BB-01` s.d. `BB-11`; `BB-12` dan `BB-13` adalah uji HTTP API tanpa halaman UI, `BB-35` dan `BB-36` tidak punya tangkapan layar tetap)
 - Berkas skrip uji:
   - `tests/black-box/landing-and-edu.spec.ts` (`BB-01` s.d. `BB-04`)
