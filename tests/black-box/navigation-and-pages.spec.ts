@@ -21,22 +21,39 @@ test.describe("Black-Box: Navigasi, Peta, Halaman Publik, & Proteksi Rute", () =
     await page.screenshot({ path: `${SHOT_DIR}/BB-05-navigasi-404.png` });
   });
 
-  test("BB-06: Denah peta membuka dialog detail lokasi dan menutup dengan Escape", async ({ page }) => {
+  test("BB-06: Halaman peta menampilkan kartu tiap titik dengan foto atau penggantinya, dan tombol scan", async ({
+    page,
+    request,
+  }) => {
     await page.goto("/map");
     await page.getByRole("status").filter({ hasText: "Memuat Eco Waste Corner UPJ" }).waitFor({ state: "detached" });
 
-    const spotButton = page.getByRole("button", { name: /Spot A: Dekat Pantry Kantin\. Buka detail/i });
-    await expect(spotButton).toBeVisible();
-    await spotButton.click();
+    // Isi kartu mengikuti koleksi `locations`: sebelum `npm run seed` dijalankan, fotonya diganti kotak keterangan.
+    const cards = page.getByRole("article");
+    await expect(cards).toHaveCount(2);
 
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText("Petunjuk rute jalan kaki")).toBeVisible();
-    await expect(dialog.getByRole("link", { name: "Scan di lokasi ini" })).toBeVisible();
-    await page.screenshot({ path: `${SHOT_DIR}/BB-06-peta-dialog.png` });
+    for (const [index, spot] of ["Spot A", "Spot B"].entries()) {
+      const card = cards.nth(index);
+      await expect(card.getByRole("heading", { level: 2, name: new RegExp(`^${spot}:`) })).toBeVisible();
+      await expect(card.getByRole("link", { name: "Scan di lokasi ini" })).toHaveAttribute("href", "/scan");
 
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+      const photo = card.getByRole("img", { name: new RegExp(`^Foto tong sampah di ${spot}`) });
+      if ((await photo.count()) > 0) {
+        await expect.poll(() => photo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      } else {
+        await expect(card.getByText("Foto area belum diunggah pengelola.")).toBeVisible();
+      }
+    }
+
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.screenshot({ path: `${SHOT_DIR}/BB-06-peta-kartu-foto.png`, fullPage: true });
+
+    // Berkas foto bawaan di public/lokasi/ memang disajikan sebagai gambar.
+    for (const file of ["kantin-gedung-a.jpg", "parkiran-motor-gedung-a.jpg"]) {
+      const response = await request.get(`/lokasi/${file}`);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-type"]).toContain("image/jpeg");
+    }
   });
 
   test("BB-07: Pengguna belum login diarahkan ke /login dan parameter QR ?next tetap tersimpan", async ({

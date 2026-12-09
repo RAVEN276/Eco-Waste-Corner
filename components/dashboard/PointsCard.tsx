@@ -6,7 +6,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { CountUp } from "@/components/ui/CountUp";
 import { ScrollLinked } from "@/components/ui/ScrollLinked";
 import { useCooldown, usePenaltyCooldown } from "@/hooks/useCooldown";
-import { COOLDOWN_MINUTES } from "@/lib/scoring";
+import { COOLDOWN_SECONDS, durationLabel } from "@/lib/scoring";
 import { useUserStore } from "@/store/useUserStore";
 
 // Papan skor: poin adalah angka terbesar karena itu yang dikumpulkan lewat scan. Poin JSDP
@@ -62,7 +62,7 @@ export function PointsCard() {
               </>
             ) : (
               <span className="text-sm font-bold">
-                Siap scan poin instan (jeda mode instan {COOLDOWN_MINUTES} menit)
+                Siap scan poin instan (jeda mode instan {durationLabel(COOLDOWN_SECONDS)})
               </span>
             )}
           </p>

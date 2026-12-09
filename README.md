@@ -230,7 +230,7 @@ Apabila data koleksi kosong, kurang dari 2 soal valid per kategori, atau gagal d
 | `users/{uid}` | `uid`, `email`, `nama`, `prodi`, `poin`, `poinJSDP`, `totalScan`, `cooldownUntil`, `penaltyUntil`, `penaltyNote`, `penaltyUpdatedAt`, `penaltyUpdatedBy`, `disabled`, `disabledReason`, `disabledAt`, `createdAt` |
 | `exchanges/{exchangeId}` | `exchangeId`, `userId`, `poinSpent`, `jsdpGained`, `timestamp` |
 | `scans/{scanId}` | `scanId`, `userId`, `categoryBin`, `location`, `locationName`, `photoUrl`, `photoHash`, `itemType`, `quizAnswered`, `quizCorrect`, `quizTotal`, `pointsEarned`, `status` (`verified`, `unverified`, `penalized`), `penaltyReason`, `timestamp`, `mlSuggestion`, `quizAnswers`, `review` |
-| `locations/{locationId}` | `locationId`, `name`, `coordinates` (`x`, `y` dalam persen pada denah), `imageUrl`, `routeSteps` |
+| `locations/{locationId}` | `locationId`, `name`, `coordinates` (`x`, `y` dalam persen), `imageUrl` (foto area, path di `public/lokasi/`), `description`, `routeSteps` |
 | `quizQuestions/{questionId}` | `category`, `question`, `options`, `answerIndex`, `explanation` |
 | `wasteItems/{itemId}` | `id`, `label`, `category`, `question`, `choices`, `correctIndex`, `reason`, `deleted`, `updatedAt`, `updatedBy` |
 | `scanPhotos/{scanId}` | `scanId`, `userId`, `mime`, `dataUrl`, `timestamp` |

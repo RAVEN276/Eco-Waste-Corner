@@ -31,7 +31,7 @@ import { pickQuestions } from "@/lib/data/quiz";
 import { describeFirebaseError } from "@/lib/firebase/errors";
 import { submitScan, type SubmitScanResult } from "@/lib/firebase/firestore";
 import { QR_PARAM_BIN, QR_PARAM_LOCATION, scanTargetFromParams, type ScanTarget } from "@/lib/qr";
-import { COOLDOWN_MINUTES, PENALTY_COOLDOWN_MINUTES } from "@/lib/scoring";
+import { COOLDOWN_SECONDS, PENALTY_COOLDOWN_SECONDS, durationLabel } from "@/lib/scoring";
 import type { MlSuggestion, QuizAnswerRecord, QuizQuestion } from "@/lib/types";
 import { useUserStore } from "@/store/useUserStore";
 
@@ -222,7 +222,7 @@ export function ScanFlow() {
               <strong className="sr-only">Jeda blokir penalti {penalty.label}. </strong>
               {profile.penaltyNote
                 ? "Akunmu sedang dikenai jeda penalti oleh admin. Scan dibuka lagi setelah hitung mundur selesai."
-                : `Jeda blokir penalti ${PENALTY_COOLDOWN_MINUTES} menit aktif karena pelanggaran otomatis. Scan dibuka lagi setelah hitung mundur selesai.`}
+                : `Jeda blokir penalti ${durationLabel(PENALTY_COOLDOWN_SECONDS)} aktif karena pelanggaran otomatis. Scan dibuka lagi setelah hitung mundur selesai.`}
             </p>
             {profile.penaltyNote ? (
               <p className="mt-1.5 break-words font-bold">Catatan admin: {profile.penaltyNote}</p>
@@ -243,7 +243,7 @@ export function ScanFlow() {
           <div className="min-w-0 text-sm">
             <p>
               <strong className="sr-only">Jeda mode poin instan {cooldown.label}. </strong>
-              Mode poin instan aktif lagi setelah {cooldown.label} (jeda {COOLDOWN_MINUTES} menit). Kamu tetap bisa
+              Mode poin instan aktif lagi setelah {cooldown.label} (jeda {durationLabel(COOLDOWN_SECONDS)}). Kamu tetap bisa
               scan sekarang tanpa menunggu, dan poinnya akan masuk setelah foto diverifikasi admin.
             </p>
           </div>

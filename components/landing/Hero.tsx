@@ -5,7 +5,7 @@ import { StationScene } from "@/components/art/BinArt";
 import { Button } from "@/components/ui/Button";
 import { ScrollLinked } from "@/components/ui/ScrollLinked";
 import { BIN_LIST } from "@/lib/data/bins";
-import { BASE_POINTS, COOLDOWN_MINUTES, EXCHANGE_JSDP, EXCHANGE_POIN } from "@/lib/scoring";
+import { BASE_POINTS, COOLDOWN_SECONDS, EXCHANGE_JSDP, EXCHANGE_POIN, durationLabel } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
 import { useUserStore } from "@/store/useUserStore";
 
@@ -13,7 +13,7 @@ const STEPS = [
   "Pindai QR di tong",
   "Foto sampah yang kamu buang",
   "Jawab 2 soal kuis",
-  `Klaim poin instan (atau verifikasi admin dalam jeda ${COOLDOWN_MINUTES} menit)`,
+  `Klaim poin instan (atau verifikasi admin dalam jeda ${durationLabel(COOLDOWN_SECONDS)})`,
 ];
 
 function delay(ms: number): CSSProperties {

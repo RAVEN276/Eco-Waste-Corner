@@ -11,7 +11,7 @@ Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence 
 
 - Perintah: `npm run test:e2e`
 - Lingkungan: Chromium Desktop (`Playwright`), server produksi lokal (`127.0.0.1:3100`)
-- Hasil terakhir: **15 dari 15 skenario LULUS (`15 passed` dalam `15.7s`)**
+- Hasil terakhir: **15 dari 15 skenario LULUS (`15 passed` dalam `21.8s`)**
 - Folder screenshot hasil uji: `docs/screenshots/black-box/` (`BB-01` s.d. `BB-11`; `BB-12` dan `BB-13` adalah uji HTTP API tanpa halaman UI, `BB-35` dan `BB-36` tidak punya tangkapan layar tetap)
 - Berkas skrip uji:
   - `tests/black-box/landing-and-edu.spec.ts` (`BB-01` s.d. `BB-04`)
@@ -31,7 +31,7 @@ Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence 
 | `BB-03` | Kamus Sampah (`/#edukasi`) | Ketik `"Botol plastik"`, ketik `"barang-tidak-ada-xyz"`, hapus lalu pilih filter `Organik` | Filter menampilkan `Botol plastik kosong`, kata kunci tak cocok memunculkan empty state, filter `Organik` menampilkan `10` item | Sesuai semua kondisi penyaringan | [BB-03](screenshots/black-box/BB-03-kamus-sampah.png) | **LULUS** |
 | `BB-04` | Latihan Memilah (`/#edukasi`) | Jawab 10 barang beruntun lalu klik `Main lagi dengan barang baru` | Setiap langkah mengunci tombol dan menampilkan hasil; setelah 10 barang tampil `Latihan selesai`, lalu reset ke `Barang 1 dari 10` | Sesuai 1 ronde penuh & ulang | [BB-04](screenshots/black-box/BB-04-latihan-memilah.png) | **LULUS** |
 | `BB-05` | Navigasi & 404 | Klik tautan `Peta` di navbar, buka `/tentang-logo`, lalu buka rute acak | Pindah ke `/map` (`Peta Eco Waste Corner`), `/tentang-logo` tampil, rute tak dikenal tampilkan halaman `404` | Sesuai seluruh rute tampil benar | [BB-05](screenshots/black-box/BB-05-navigasi-404.png) | **LULUS** |
-| `BB-06` | Peta Kampus (`/map`) | Klik penanda `Spot A` di denah skematik, lalu tekan `Escape` | Dialog rute jalan kaki & tombol `Scan di lokasi ini` terbuka, lalu tertutup saat `Escape` ditekan | Sesuai dialog buka & tutup | [BB-06](screenshots/black-box/BB-06-peta-dialog.png) | **LULUS** |
+| `BB-06` | Peta Kampus (`/map`) | Buka `/map` lalu periksa kartu `Spot A` dan `Spot B`, tautan `Scan di lokasi ini`, dan berkas `/lokasi/*.jpg` | Dua kartu, masing-masing berjudul `Spot ...`, berisi foto area yang termuat (atau kotak `Foto area belum diunggah pengelola.` bila dokumen `locations` belum berisi `imageUrl`), dan tautan `Scan di lokasi ini` ke `/scan`; tidak ada dialog; kedua foto bawaan disajikan `200` `image/jpeg` | Sesuai dua kartu dan foto bawaan tersaji. Tangkapan layar diambil sebelum `npm run seed` memperbarui Firestore, jadi memperlihatkan kotak pengganti | [BB-06](screenshots/black-box/BB-06-peta-kartu-foto.png) | **LULUS** |
 | `BB-07` | Proteksi Rute (`/dashboard`, `/scan`, `/admin`) | Akses `/dashboard`, `/scan?lokasi=spot-a&tong=organik`, dan `/admin` tanpa login | Semua diarahkan ke `/login?next=...` dan query QR `lokasi` + `tong` tetap terbawa | Sesuai redirect & `?next=` utuh | [BB-07](screenshots/black-box/BB-07-proteksi-rute.png) | **LULUS** |
 | `BB-08` | Responsif Ponsel (`375x812`) | Buka `/` pada viewport `375x812` | `BottomNav` tampil dengan 4 menu (`Beranda`, `Peta`, `Scan`, `Masuk`) dan tidak ada horizontal overflow (`scrollWidth <= clientWidth`) | Sesuai tanpa overflow | [BB-08](screenshots/black-box/BB-08-mobile-bottomnav.png) | **LULUS** |
 | `BB-09` | Validasi Masuk (`/login`) | Submit form kosong, lalu isi email invalid `"bukan-email"` | Pesan error `Masukkan alamat email yang valid...` dan `Masukkan kata sandimu.` tampil | Sesuai validasi form muncul | [BB-09](screenshots/black-box/BB-09-validasi-masuk.png) | **LULUS** |
@@ -61,8 +61,8 @@ Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence 
 ### `BB-05`: Halaman Tidak Ditemukan / 404
 ![BB-05 Navigasi 404](screenshots/black-box/BB-05-navigasi-404.png)
 
-### `BB-06`: Dialog Detail Lokasi Peta Kampus (`/map`)
-![BB-06 Peta Dialog](screenshots/black-box/BB-06-peta-dialog.png)
+### `BB-06`: Kartu Foto Lokasi Peta Kampus (`/map`)
+![BB-06 Peta Kartu Foto](screenshots/black-box/BB-06-peta-kartu-foto.png)
 
 ### `BB-07`: Pengalihan Proteksi Rute ke `/login`
 ![BB-07 Proteksi Rute](screenshots/black-box/BB-07-proteksi-rute.png)

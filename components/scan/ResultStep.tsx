@@ -8,7 +8,7 @@ import { AlertIcon, CheckIcon } from "@/components/ui/Icons";
 import { InlineNotice } from "@/components/ui/States";
 import { useCooldown, usePenaltyCooldown } from "@/hooks/useCooldown";
 import type { SubmitScanResult } from "@/lib/firebase/firestore";
-import { COOLDOWN_MINUTES, EXCHANGE_JSDP, PENALTY_COOLDOWN_MINUTES, maxExchangePackages } from "@/lib/scoring";
+import { COOLDOWN_SECONDS, EXCHANGE_JSDP, PENALTY_COOLDOWN_SECONDS, durationLabel, maxExchangePackages } from "@/lib/scoring";
 import type { BinCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -77,9 +77,9 @@ export function ResultStep({
 
       <InlineNotice tone={penalized ? "warning" : instant ? "success" : "info"}>
         {penalized
-          ? `Pelanggaran tercatat pada cek otomatis tahap 1. Scan berikutnya diblokir selama ${PENALTY_COOLDOWN_MINUTES} menit.`
+          ? `Pelanggaran tercatat pada cek otomatis tahap 1. Scan berikutnya diblokir selama ${durationLabel(PENALTY_COOLDOWN_SECONDS)}.`
           : instant
-            ? `Poin sebesar +${applied} langsung masuk ke saldo akunmu. Kamu tetap bisa scan lagi sekarang tanpa jeda, dan scan berikutnya selama ${COOLDOWN_MINUTES} menit ke depan perlu verifikasi foto oleh admin terlebih dahulu.`
+            ? `Poin sebesar +${applied} langsung masuk ke saldo akunmu. Kamu tetap bisa scan lagi sekarang tanpa jeda, dan scan berikutnya selama ${durationLabel(COOLDOWN_SECONDS)} ke depan perlu verifikasi foto oleh admin terlebih dahulu.`
             : pendingPoints > 0
               ? `Cek otomatis tahap 1 selesai. Karena jeda mode poin instan masih berjalan atau scan dikirim tanpa foto, poin +${pendingPoints} baru masuk ke saldo setelah disetujui admin. Jika ditolak, alasannya tampil di riwayat dashboard.`
               : "Cek otomatis tahap 1 selesai tanpa poin karena jawaban kuis belum memenuhi syarat. Scan tetap tercatat untuk ditinjau admin."}

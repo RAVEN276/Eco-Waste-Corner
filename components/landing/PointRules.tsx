@@ -6,10 +6,11 @@ import { BIN_LIST } from "@/lib/data/bins";
 import {
   AUTO_PENALTY_REASONS,
   BASE_POINTS,
-  COOLDOWN_MINUTES,
+  COOLDOWN_SECONDS,
   EXCHANGE_JSDP,
   EXCHANGE_POIN,
-  PENALTY_COOLDOWN_MINUTES,
+  PENALTY_COOLDOWN_SECONDS,
+  durationLabel,
   PENALTY_LABEL,
   PENALTY_POINTS,
   QUIZ_POINT_PER_CORRECT,
@@ -29,7 +30,7 @@ const STEPS = [
   },
   {
     title: "Poin instan atau verifikasi admin",
-    text: `Scan pertama (atau setelah jeda ${COOLDOWN_MINUTES} menit selesai) dengan foto bukti langsung memasukkan poin ke saldo. Scan lagi selama masa jeda ${COOLDOWN_MINUTES} menit tetap diperbolehkan tanpa menunggu, dan poinnya masuk setelah foto diverifikasi admin.`,
+    text: `Scan pertama (atau setelah jeda ${durationLabel(COOLDOWN_SECONDS)} selesai) dengan foto bukti langsung memasukkan poin ke saldo. Scan lagi selama masa jeda ${durationLabel(COOLDOWN_SECONDS)} tetap diperbolehkan tanpa menunggu, dan poinnya masuk setelah foto diverifikasi admin.`,
   },
   {
     title: "Tukar jadi JSDP",
@@ -136,7 +137,7 @@ export function PointRules() {
             </ul>
             <p className="mt-3 text-sm text-mist">
               Saldo poin tidak pernah turun di bawah 0, dan pelanggaran otomatis memblokir scan selama{" "}
-              {PENALTY_COOLDOWN_MINUTES} menit.
+              {durationLabel(PENALTY_COOLDOWN_SECONDS)}.
             </p>
           </div>
 
