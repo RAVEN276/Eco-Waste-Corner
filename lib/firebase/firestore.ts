@@ -34,6 +34,7 @@ import {
   type StoredWasteItemDoc,
 } from "@/lib/data/catalog";
 import { findWasteItem } from "@/lib/data/items";
+import { binVerdict } from "@/lib/ml/classify";
 import { DEFAULT_QUIZ_BANK, QUESTIONS_PER_SCAN } from "@/lib/data/quiz";
 import seed from "@/lib/data/seed.json";
 import {
@@ -635,6 +636,11 @@ export async function submitScan(input: SubmitScanInput): Promise<SubmitScanResu
     quizTotal: input.quizTotal,
     hasPhoto: Boolean(input.photo),
     itemMatchesBin: item.category === input.category,
+    photoMatchesBin: !(
+      input.photo &&
+      input.mlSuggestion &&
+      binVerdict(input.mlSuggestion, input.category) === "mismatch"
+    ),
     duplicatePhoto,
   });
 

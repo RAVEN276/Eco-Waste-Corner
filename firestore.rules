@@ -231,8 +231,8 @@ service cloud.firestore {
     }
 
     match /scans/{scanId} {
-      // Tebakan pengenal foto (lib/ml/classify.ts). Hanya catatan, tidak memengaruhi poin,
-      // jadi cukup dibatasi bentuk dan ukurannya. binId opsional: model sebelum sampah-v3 tidak mengirimnya.
+      // Tebakan pengenal foto (lib/ml/classify.ts). Klien memakainya untuk penalti photo_mismatch,
+      // rules hanya membatasi bentuk dan ukurannya. binId opsional: model sebelum sampah-v3 tidak mengirimnya.
       function isMlSuggestion(s) {
         return s is map
           && s.keys().hasOnly(['classId', 'confidence', 'itemId', 'binId', 'suggested', 'accepted', 'modelVersion', 'loadMs', 'inferMs', 'blockedTries'])

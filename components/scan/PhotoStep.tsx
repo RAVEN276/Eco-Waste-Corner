@@ -10,7 +10,7 @@ import { BINS } from "@/lib/data/bins";
 import { SCAN_ITEMS, findWasteItem } from "@/lib/data/items";
 import { MAX_BLOCKED_TRIES, binVerdict, guessWasteItem, type GuessResult } from "@/lib/ml/classify";
 import { validatePhoto } from "@/lib/photo";
-import { NO_PHOTO_QUIZ_FULL_POINTS } from "@/lib/scoring";
+import { NO_PHOTO_QUIZ_FULL_POINTS, PENALTY_COOLDOWN_SECONDS, PENALTY_POINTS, durationLabel } from "@/lib/scoring";
 import type { BinCategory, MlSuggestion } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -88,7 +88,7 @@ export function PhotoStep({ category, quizLoading, onContinue }: PhotoStepProps)
         if (token !== guessToken.current) return;
         setGuess({ status: "done", result });
         setPhotoError(null);
-        if (binVerdict(result, category) === "block") {
+        if (binVerdict(result, category) === "mismatch") {
           setBlockedTries((tries) => Math.min(tries + 1, MAX_BLOCKED_TRIES));
           setSkipPhoto(false);
         }
@@ -137,11 +137,11 @@ export function PhotoStep({ category, quizLoading, onContinue }: PhotoStepProps)
 
   const skipPhotoDisabled = blockedTries > 0 || Boolean(photo);
 
-  const blocked =
-    Boolean(photo) && !skipPhoto && guess.status === "done" && binVerdict(guess.result, category) === "block";
+  const mismatch =
+    Boolean(photo) && !skipPhoto && guess.status === "done" && binVerdict(guess.result, category) === "mismatch";
 
   const proceed = (event: MouseEvent<HTMLButtonElement>) => {
-    if (blocked || quizLoading) return;
+    if (quizLoading) return;
     if (photo && !skipPhoto && guess.status === "loading" && event.timeStamp - guessStartedAt.current < GUESS_WAIT_MS) {
       setPhotoError("Sampah di foto masih dikenali. Tunggu sebentar, lalu tekan lanjut lagi.");
       return;
@@ -219,7 +219,7 @@ export function PhotoStep({ category, quizLoading, onContinue }: PhotoStepProps)
           <legend className="font-display text-3xl font-extrabold">Foto bukti pemilahan</legend>
           <p className="mt-1 text-sm text-muted">
             Foto sampahmu langsung lewat kamera di bawah saat berada di depan tong. Foto dikenali otomatis dan
-            dikecilkan sebelum disimpan.
+            dikecilkan sebelum disimpan. Foto yang jelas menunjukkan sampah untuk tong lain dihitung salah buang.
           </p>
         </div>
 
@@ -292,11 +292,11 @@ export function PhotoStep({ category, quizLoading, onContinue }: PhotoStepProps)
       <Button
         size="lg"
         onClick={proceed}
-        disabled={blocked || quizLoading}
-        aria-describedby={blocked ? "foto-tidak-sesuai" : undefined}
+        disabled={quizLoading}
+        aria-describedby={mismatch ? "foto-tidak-sesuai" : undefined}
         className="reveal w-full sm:w-auto"
       >
-        {quizLoading ? "Memuat soal kuis" : "Lanjut ke kuis"}
+        {quizLoading ? "Memuat soal kuis" : mismatch ? "Tetap lanjut ke kuis" : "Lanjut ke kuis"}
       </Button>
     </div>
   );
@@ -342,22 +342,24 @@ function GuessNotice({
       ? `Analisis AI${result.detectedItem ? ` (${result.detectedItem})` : ""}: ${result.reason}`
       : null;
 
-  if (verdict === "block" || verdict === "warn") {
+  if (verdict === "mismatch" || verdict === "warn") {
     const other = BINS[result.binId ?? category].label;
     const looksLike = suggestion
       ? suggestion.label
       : result.source === "gemini" && result.detectedItem
         ? result.detectedItem
         : `sampah ${other}`;
-    if (verdict === "block") {
+    if (verdict === "mismatch") {
       return (
         <div id="foto-tidak-sesuai">
           <InlineNotice tone="error" className="mt-3">
             <p className="font-bold">Sampah tidak sesuai dengan tong {scanned}.</p>
-            <p className="mt-1">
-              {`Foto terlihat seperti ${looksLike} (yakin ${percent}%), yang masuk tong ${other}. `}
-              Buang ke tong yang sesuai lalu pindai QR-nya. Kalau tebakan ini keliru, foto ulang dengan sampah terlihat
-              jelas.
+            <p className="mt-1">{`Foto terlihat seperti ${looksLike} (yakin ${percent}%), yang masuk tong ${other}.`}</p>
+            <p className="mt-1.5 font-bold">
+              {`Kalau tetap lanjut, scan ini dihitung salah buang: dikurangi ${PENALTY_POINTS.photo_mismatch} poin dan scan diblokir ${durationLabel(PENALTY_COOLDOWN_SECONDS)}.`}
+            </p>
+            <p className="mt-1.5">
+              {`Buang ke tong ${other} lalu pindai QR-nya. Kalau tebakan ini keliru, foto ulang dengan sampah terlihat jelas.`}
             </p>
             {geminiNote ? <p className="mt-1.5 text-xs">{geminiNote}</p> : null}
           </InlineNotice>

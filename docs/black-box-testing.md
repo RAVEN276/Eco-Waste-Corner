@@ -11,7 +11,7 @@ Dokumen ini berisi daftar kasus uji **Black-Box Testing** berbasis *Equivalence 
 
 - Perintah: `npm run test:e2e`
 - Lingkungan: Chromium Desktop (`Playwright`), server produksi lokal (`127.0.0.1:3100`)
-- Hasil terakhir: **15 dari 15 skenario LULUS (`15 passed` dalam `13.9s`)**
+- Hasil terakhir: **15 dari 15 skenario LULUS (`15 passed` dalam `23.6s`)**
 - Folder screenshot hasil uji: `docs/screenshots/black-box/` (`BB-01` s.d. `BB-11`; `BB-12` dan `BB-13` adalah uji HTTP API tanpa halaman UI, `BB-35` dan `BB-36` tidak punya tangkapan layar tetap)
 - Berkas skrip uji:
   - `tests/black-box/landing-and-edu.spec.ts` (`BB-01` s.d. `BB-04`)
@@ -105,7 +105,7 @@ Gunakan tabel ini untuk verifikasi manual di browser dengan Firebase Auth, kamer
 | `BB-22` | Penguncian Checkbox Tanpa Foto | Pada langkah foto bukti, ambil foto lewat kamera lalu coba klik checkbox `Saya tidak bisa mengambil foto` | Setelah foto diambil, checkbox dinonaktifkan (`disabled`) dan muncul keterangan bahwa foto sudah diambil | `[ ]` |
 | `BB-23` | Opsi Tanpa Foto (Minimal 1 Kuis Benar vs 0 Benar) | Jangan ambil foto, centang `Saya tidak bisa mengambil foto`; uji dengan `1/2` benar dan `0/2` benar | `1/2` benar menghasilkan `+1` poin menunggu verifikasi admin; `0/2` benar menghasilkan `0` poin | `[ ]` |
 | `BB-24` | Penalti Otomatis Salah Tong & Foto Ganda | Kirim barang kategori lain (misal sampah residu di QR organik) atau foto yang identik dengan scan sebelumnya | Saldo berkurang maks `-3` (batas minimum `0`), scan berstatus `Penalti`, muncul blokir scan `15 menit` (`penaltyUntil`) | `[ ]` |
-| `BB-25` | Analisis Foto ML Lokal & Fallback Gemini | Scan QR `Organik`, foto gelas plastik/sampah non-organik yang membuat ONNX lokal ragu atau memicu Gemini | `GuessNotice` menampilkan nama objek terdeteksi; jika masuk kategori tong lain dengan keyakinan `>= 70%`, tombol `Lanjut ke kuis` ditahan sampai foto ulang | `[ ]` |
+| `BB-25` | Analisis Foto ML Lokal & Fallback Gemini | Scan QR `Organik`, foto gelas plastik/sampah non-organik yang membuat ONNX lokal ragu atau memicu Gemini | `GuessNotice` menampilkan nama objek terdeteksi; jika masuk kategori tong lain dengan keyakinan `>= 70%`, muncul peringatan penalti dan tombol berubah jadi `Tetap lanjut ke kuis`. Bila tetap dikirim: scan berstatus `Penalti` (`-3`, blokir `15 menit`). Bila foto ulang dengan sampah yang sesuai: tanpa penalti | `[ ]` |
 | `BB-34` | Urutan Langkah Scan (`/scan`) | Pindai QR sah lalu lanjutkan sampai selesai: klik `Lanjut ke foto bukti`, ambil foto dan pilih barang, klik `Lanjut ke kuis`, jawab 2 soal, klik `Kirim dan klaim poin`. Ulangi dengan tombol `Kembali ke pindai QR` dari langkah foto dan dari langkah kuis | Penanda langkah berurutan `Pindai QR`, `Foto bukti`, `Kuis kilat`, `Hasil`; scan baru tercatat hanya setelah soal terakhir dijawab; kembali ke pindai QR membuang foto, pilihan barang, dan jawaban kuis | `[ ]` |
 | `BB-37` | Kode Ketik Cadangan (`/scan`) | Di perangkat tanpa kamera, atau dengan izin kamera ditolak, buka `/scan` lalu ketik kode yang tercetak di bawah QR (misalnya `SPOT-A-ORGANIK`). Uji juga huruf kecil, kode ngawur (`kode-ngawur`), lokasi tak dikenal (`SPOT-Z-ORGANIK`), kolom kosong, dan tautan QR yang ditempel. Ulangi dengan kamera yang berfungsi | Form `Ketik kode tong` hanya muncul saat kamera bermasalah (tidak saat kamera menyala); kode sah mengunci lokasi + tong seperti hasil pindai QR lalu lanjut lewat `Lanjut ke foto bukti`; kolom kosong, kode ngawur, dan lokasi tak dikenal menampilkan pesan galat tanpa mengunci apa pun | `[ ]` |
 

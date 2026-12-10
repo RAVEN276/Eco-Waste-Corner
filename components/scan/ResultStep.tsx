@@ -77,7 +77,11 @@ export function ResultStep({
 
       <InlineNotice tone={penalized ? "warning" : instant ? "success" : "info"}>
         {penalized
-          ? `Pelanggaran tercatat pada cek otomatis tahap 1. Scan berikutnya diblokir selama ${durationLabel(PENALTY_COOLDOWN_SECONDS)}.`
+          ? `Pelanggaran tercatat pada cek otomatis tahap 1. Scan berikutnya diblokir selama ${durationLabel(PENALTY_COOLDOWN_SECONDS)}.${
+              breakdown.penalty === "photo_mismatch"
+                ? " Penilaian ini dari pengenal foto, yang bisa keliru. Kalau sampahmu sudah benar, hubungi pengelola supaya fotonya diperiksa."
+                : ""
+            }`
           : instant
             ? `Poin sebesar +${applied} langsung masuk ke saldo akunmu. Kamu tetap bisa scan lagi sekarang tanpa jeda, dan scan berikutnya selama ${durationLabel(COOLDOWN_SECONDS)} ke depan perlu verifikasi foto oleh admin terlebih dahulu.`
             : pendingPoints > 0

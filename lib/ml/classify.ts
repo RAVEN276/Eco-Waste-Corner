@@ -9,11 +9,11 @@ const LABELS_URL = `/models/${ML_MODEL_VERSION}.labels.json`;
 
 export const SUGGEST_THRESHOLD = 0.6;
 
-export const BLOCK_THRESHOLD = 0.7;
+export const MISMATCH_THRESHOLD = 0.7;
 
 export const MAX_BLOCKED_TRIES = 50;
 
-export type BinVerdict = "match" | "block" | "warn" | "unsure";
+export type BinVerdict = "match" | "mismatch" | "warn" | "unsure";
 
 export interface GuessResult extends Omit<MlSuggestion, "accepted" | "blockedTries"> {
   source: "local" | "gemini";
@@ -218,7 +218,7 @@ export async function guessWasteItem(photo: Blob, expectedBin?: BinCategory): Pr
     const localConfidentMatch =
       local.binId !== null &&
       local.confidence >= SUGGEST_THRESHOLD &&
-      (!expectedBin || local.binId === expectedBin || local.confidence >= BLOCK_THRESHOLD);
+      (!expectedBin || local.binId === expectedBin || local.confidence >= MISMATCH_THRESHOLD);
     if (localConfidentMatch) {
       return local;
     }
@@ -234,10 +234,10 @@ export async function guessWasteItem(photo: Blob, expectedBin?: BinCategory): Pr
   }
 }
 
-/** Menilai tebakan terhadap tong yang dipindai: sesuai, tidak sesuai sampai kirim ditahan, sekadar pengingat, atau belum yakin. */
+/** Menilai tebakan terhadap tong yang dipindai: sesuai, tidak sesuai (kena penalti bila dikirim), sekadar pengingat, atau belum yakin. */
 export function binVerdict(result: Pick<MlSuggestion, "binId" | "confidence">, category: BinCategory): BinVerdict {
   if (!result.binId) return "unsure";
   if (result.binId === category) return result.confidence >= SUGGEST_THRESHOLD ? "match" : "unsure";
-  if (result.confidence >= BLOCK_THRESHOLD) return "block";
+  if (result.confidence >= MISMATCH_THRESHOLD) return "mismatch";
   return result.confidence >= SUGGEST_THRESHOLD ? "warn" : "unsure";
 }

@@ -70,7 +70,7 @@ Di kampus tersedia dua titik stasiun pilah (**Spot A: Dekat Pantry Kantin** dan 
 1. **Pindai QR tong**: Mahasiswa memindai QR memakai kamera bawaan ponsel atau pemindai langsung di halaman `/scan`. Lokasi dan jenis tong langsung terkunci dari URL QR (`/scan?lokasi=...&tong=...`).
 2. **Pilih barang dan ambil foto bukti**: Foto diambil langsung melalui kamera browser (`ProofCamera`, tanpa unggah berkas bebas). Ketika foto sudah diambil, opsi tanpa foto otomatis dinonaktifkan. Analisis foto memakai model ONNX lokal dan jatuh ke Gemini API bila perlu untuk memeriksa kesesuaian sampah terhadap tong yang dipindai. Foto, barang, dan hasil analisisnya ditahan di halaman sampai kuis selesai, dan Back dari foto atau kuis membuangnya.
 3. **Jawab kuis**: Sistem memilih 2 soal acak sesuai kategori tong yang dipindai. Scan baru dikirim setelah soal terakhir dijawab.
-4. **Poin instan atau verifikasi admin**: Scan pertama (atau setelah jeda mode instan `5 menit` selesai) dengan foto bukti langsung menambahkan poin ke saldo (`Disetujui otomatis (instan)`). Scan berikutnya di dalam masa `5 menit` tetap diizinkan tanpa penalti, dan poinnya menunggu persetujuan admin di `/admin` (termasuk scan tanpa foto). Pelanggaran otomatis (sampah tidak sesuai tong atau foto duplikat via SHA-256) langsung mengurangi saldo dan memblokir scan `15 menit`.
+4. **Poin instan atau verifikasi admin**: Scan pertama (atau setelah jeda mode instan `5 menit` selesai) dengan foto bukti langsung menambahkan poin ke saldo (`Disetujui otomatis (instan)`). Scan berikutnya di dalam masa `5 menit` tetap diizinkan tanpa penalti, dan poinnya menunggu persetujuan admin di `/admin` (termasuk scan tanpa foto). Pelanggaran otomatis (barang yang dipilih atau foto menunjukkan sampah untuk tong lain, atau foto duplikat via SHA-256) langsung mengurangi saldo dan memblokir scan `15 menit`.
 5. **Tukar ke poin JSDP**: Setelah poin terkumpul, mahasiswa menukarnya per paket kelipatan `10 poin` menjadi `5 poin JSDP` di `/dashboard`.
 
 ### Halaman dan Fitur Aplikasi
@@ -138,7 +138,7 @@ Perhitungan poin didefinisikan terpusat di [lib/scoring.ts](file:///D:/test/Pers
 | Salah semua | Tidak ada | `0` |
 
 - **Poin dasar kategori tong**: Organik `3`, Plastik/Kertas `5`, Residu `2`.
-- **Penalti otomatis**: sampah tidak cocok dengan kategori tong (`-3`) atau foto duplikat terdeteksi via SHA-256 (`-3`). Saldo tidak pernah turun di bawah `0`.
+- **Penalti otomatis**: barang yang dipilih tidak cocok dengan kategori tong (`-3`), foto yang menurut pengenal milik tong lain (`-3`), atau foto duplikat terdeteksi via SHA-256 (`-3`). Satu scan hanya kena satu penalti. Saldo tidak pernah turun di bawah `0`.
 - **Mode instan dan verifikasi admin**: scan dengan foto saat jeda `5 menit` tidak aktif langsung masuk saldo; scan berikutnya di dalam masa `5 menit` atau scan tanpa foto tetap diizinkan dan menunggu persetujuan admin. Pelanggaran otomatis memblokir scan selama `15 menit`.
 
 ### Kurs Penukaran Poin JSDP
@@ -273,9 +273,9 @@ Dokumen `scans` hanya menyimpan `photoHash` dan referensi path `scanPhotos/{scan
 Setelah foto bukti diambil, aplikasi menebak jenis barang dan tongnya langsung di browser memakai model `sampah-v3.onnx` (EfficientNet-B0 lewat `onnxruntime-web`), dan otomatis jatuh ke **Gemini API** (`/api/classify-waste`) bila model lokal gagal dimuat, hasilnya di zona ragu, atau tidak cocok yakin terhadap tong yang dipindai.
 
 - **Saran pengisian otomatis (`SUGGEST_THRESHOLD` = `60%`)**: Pilihan jenis sampah diisi otomatis hanya jika masih kosong, kelasnya punya padanan barang (`botol-plastik`, `plastik-bersih`, `paper`, `cardboard`), keyakinan minimal `60%`, dan barangnya milik tong yang dipindai. Pilihan pengguna tidak pernah ditimpa.
-- **Peringatan & penahan kirim (`BLOCK_THRESHOLD` = `70%`)**: Jika foto terdeteksi milik tong lain dengan keyakinan minimal `70%`, tombol Lanjut ke kuis ditahan sampai foto diulang dan opsi tanpa foto dinonaktifkan untuk scan tersebut (`mlSuggestion.blockedTries` mencatat percobaan). Di antara `60%` dan `70%` hanya muncul pengingat.
+- **Salah buang (`MISMATCH_THRESHOLD` = `70%`)**: Jika foto terdeteksi milik tong lain dengan keyakinan minimal `70%`, muncul peringatan beserta akibatnya. Mahasiswa boleh foto ulang, atau tetap lanjut ke kuis dan kena penalti `-3` plus blokir `15 menit` (`penaltyReason: photo_mismatch`). Opsi tanpa foto dinonaktifkan untuk scan tersebut, dan `mlSuggestion.blockedTries` mencatat berapa foto yang tidak sesuai. Di antara `60%` dan `70%` hanya muncul pengingat.
 - **Fallback Gemini API (`/api/classify-waste`)**: Berjalan di server memakai `GEMINI_API_KEY` (default `gemini-2.5-flash`), menerima token login Firebase + foto JPEG kecil + `scannedBin`, lalu memeriksa kesesuaian foto dengan kategori tong QR yang dipindai.
-- **Batas aman**: Kelas tanpa kategori tong (kaca, logam, baterai, pakaian, sepatu), keyakinan rendah, maupun model dan API yang gagal dimuat tidak pernah menahan kirim (tunggu inferensi maksimal `20 detik`). Tebakan dicatat di `scans.mlSuggestion` untuk evaluasi akurasi dan tidak memengaruhi perhitungan poin.
+- **Batas aman**: Kelas tanpa kategori tong (kaca, logam, baterai, pakaian, sepatu), keyakinan rendah, maupun model dan API yang gagal dimuat tidak pernah kena penalti foto (tunggu inferensi maksimal `20 detik`). Tebakan dicatat di `scans.mlSuggestion` untuk evaluasi akurasi. Pengenal bisa keliru: penalti yang salah dipulihkan admin dari tab Pengguna (kembalikan poin dan buka blokir).
 
 </details>
 

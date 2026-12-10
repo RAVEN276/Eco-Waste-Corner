@@ -46,6 +46,7 @@ export function exchangeQuote(packages: number): { spent: number; gained: number
 
 export const PENALTY_POINTS: Record<PenaltyReason, number> = {
   item_mismatch: 3,
+  photo_mismatch: 3,
   duplicate_photo: 3,
   cooldown_violation: 2,
 };
@@ -54,10 +55,11 @@ export const PENALTY_POINTS: Record<PenaltyReason, number> = {
 export const INSTANT_REVIEWER = "Sistem (scan instan)";
 
 /** Pelanggaran otomatis yang aktif pada alur scan saat ini (cooldown_violation dipertahankan untuk riwayat lama). */
-export const AUTO_PENALTY_REASONS: PenaltyReason[] = ["item_mismatch", "duplicate_photo"];
+export const AUTO_PENALTY_REASONS: PenaltyReason[] = ["item_mismatch", "photo_mismatch", "duplicate_photo"];
 
 export const PENALTY_LABEL: Record<PenaltyReason, string> = {
   item_mismatch: "Sampah yang dilaporkan tidak sesuai dengan slot yang dipindai",
+  photo_mismatch: "Foto menunjukkan sampah yang bukan untuk tong yang dipindai",
   duplicate_photo: "Foto yang sama pernah dipakai pada scan sebelumnya",
   cooldown_violation: "Scan dikirim saat jeda antar scan masih berjalan",
 };
@@ -68,6 +70,8 @@ export interface ScoreInput {
   quizTotal: number;
   hasPhoto: boolean;
   itemMatchesBin: boolean;
+  /** false hanya bila pengenal foto yakin sampahnya milik tong lain. */
+  photoMatchesBin: boolean;
   duplicatePhoto: boolean;
 }
 
@@ -119,6 +123,7 @@ export function calculateScore(input: ScoreInput): ScoreBreakdown {
   let penalty: PenaltyReason | null = null;
   if (!input.itemMatchesBin) penalty = "item_mismatch";
   else if (input.duplicatePhoto) penalty = "duplicate_photo";
+  else if (!input.photoMatchesBin) penalty = "photo_mismatch";
 
   if (penalty) {
     const penaltyPoints = PENALTY_POINTS[penalty];
