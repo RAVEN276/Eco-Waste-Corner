@@ -10,18 +10,19 @@ export default function MapPage() {
   return (
     <>
       <div className="border-b-2 border-line bg-cobalt-soft">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 md:py-9">
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
           <ScrollLinked
             y={[0, 24]}
             scale={[1, 0.97]}
             range="exit"
             originClassName="origin-top-left"
           >
-            <h1 className="fade-up text-4xl sm:text-5xl lg:text-7xl">Peta Eco Waste Corner</h1>
-            <p className="fade-up mt-2.5 max-w-2xl text-base sm:mt-3 sm:text-lg" style={{ ["--delay" as string]: "120ms" }}>
-              Lokasi tong Eco Waste Corner di kampus. Cari tongnya dari foto di bawah, lalu pindai QR yang tertempel
-              di tong.
-            </p>
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+              <h1 className="fade-up text-4xl sm:text-5xl lg:shrink-0 lg:text-7xl">Peta Eco Waste Corner</h1>
+              <p className="fade-up max-w-md text-base sm:text-lg" style={{ ["--delay" as string]: "120ms" }}>
+                Cari titiknya lewat foto, lalu pindai QR yang tertempel di tong.
+              </p>
+            </div>
           </ScrollLinked>
         </div>
       </div>

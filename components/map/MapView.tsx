@@ -41,7 +41,7 @@ export function MapView() {
           }
         />
       ) : (
-        <ul className="space-y-6">
+        <ul className="grid gap-6 md:grid-cols-2">
           {items.map((location, index) => (
             <li
               key={location.locationId}

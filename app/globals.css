@@ -461,7 +461,7 @@ body {
   animation-delay: var(--delay, 0ms);
 }
 
-/* Penanda peta mendarat di denah, sekali. */
+/* Huruf titik di halaman Peta mendarat di fotonya, sekali. */
 @keyframes land {
   from {
     opacity: 0;
@@ -474,7 +474,7 @@ body {
 }
 
 .land {
-  animation: land 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+  animation: land var(--spring-settle-time) var(--spring-settle) both;
   animation-delay: var(--delay, 0ms);
 }
 
