@@ -31,8 +31,8 @@ const sizes: Record<Size, string> = {
 
 export function buttonClasses(variant: Variant = "primary", size: Size = "md", className?: string) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-ctl font-bold transition-[color,background-color,scale] duration-150",
-    "active:scale-[0.98] disabled:opacity-55 disabled:active:scale-100",
+    "press inline-flex items-center justify-center gap-2 rounded-ctl font-bold",
+    "active:scale-[0.97] disabled:opacity-55 disabled:active:scale-100",
     variants[variant],
     sizes[size],
     className,

@@ -165,7 +165,7 @@ export function ExchangePanel() {
 
           <div aria-live="polite">
             {done ? (
-              <p className="pop mt-5 flex items-start gap-2 rounded-ctl border-2 border-link bg-cobalt-soft px-4 py-3 text-sm">
+              <p className="stamp mt-5 flexitems-start gap-2 rounded-ctl border-2 border-link bg-cobalt-soft px-4 py-3 text-sm">
                 <CheckIcon className="mt-0.5 size-4 shrink-0 text-link" />
                 <span>
                   Berhasil. {done.spent} poin ditukar jadi {done.gained} poin JSDP.

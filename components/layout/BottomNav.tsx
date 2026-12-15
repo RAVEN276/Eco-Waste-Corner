@@ -36,7 +36,7 @@ export function BottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 items-center justify-center px-1 font-display text-lg font-extrabold sm:text-xl",
+                  "group flex min-h-14 items-center justify-center px-1 font-display text-lg font-extrabold sm:text-xl",
                   item.primary
                     ? "bg-cobalt text-white active:bg-cobalt-deep has-[[data-pending]]:bg-cobalt-deep"
                     : active
@@ -44,7 +44,9 @@ export function BottomNav() {
                       : "active:bg-cobalt-soft has-[[data-pending]]:bg-pick has-[[data-pending]]:text-on-pick",
                 )}
               >
-                <span className="truncate">{item.label}</span>
+                <span className="press truncate group-active:scale-[0.92] group-active:[transition-duration:80ms]">
+                  {item.label}
+                </span>
               </SectionLink>
             </li>
           );

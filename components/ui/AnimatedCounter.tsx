@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { animate, useReducedMotion } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 /** Counts from the previous value to `value`. Skips the animation under reduced motion. */
 export function AnimatedCounter({ value, className }: { value: number; className?: string }) {
@@ -27,7 +28,7 @@ export function AnimatedCounter({ value, className }: { value: number; className
   }, [value, reduce]);
 
   return (
-    <span className={className}>
+    <span className={cn("tabular-nums", className)}>
       <span className="sr-only">{value}</span>
       <span aria-hidden="true">{display}</span>
     </span>

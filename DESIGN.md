@@ -93,11 +93,15 @@ Kosakata gerak sengaja pendek supaya terasa seperti satu sistem, bukan tumpukan 
 | Sapu sorotan | `.wipe` | "poin JSDP." di judul hero | Menekankan hasil akhir yang dicari mahasiswa (syarat kelulusan) tepat setelah judul tampil. Sorotannya plat `night` bertulisan putih, seperti papan penanda, bukan blok putih berteks biru. |
 | Berurutan | `.fade-up` dengan `--delay` | empat langkah di hero, baris riwayat, kartu login, panel umpan balik | Urutan gerak meniru urutan isi (langkah 1 sampai 4, baris dari atas). |
 | Isi bilah | `.fill-x` | penanda langkah scan, progres badge | Menunjukkan kemajuan. Bilah badge terisi tiap kali panelnya masuk layar. |
-| Getar dan membal | `.shake`, `.pop` | kuis, ikon jawaban di latihan memilah | Umpan balik jawaban yang tidak bergantung pada warna: jawaban kuis yang salah bergetar, ikon benar atau salah membal. |
-| Cap | `.stamp` | plat hasil scan | Menegaskan bahwa scan tercatat. |
+| Getar dan membal | `.shake`, `.pop` | kuis, ikon jawaban di latihan memilah | Umpan balik jawaban yang tidak bergantung pada warna: jawaban kuis yang salah bergetar, ikon benar atau salah membal (pegas pop). |
+| Cap | `.stamp` | plat hasil scan, pesan penukaran berhasil | Menegaskan bahwa scan atau penukaran tercatat (pegas settle). |
+| Penanda menu | `.nav-mark` di `Navbar` | navigasi desktop | Menunjukkan pindah dari mana ke mana, termasuk saat "Beranda" dan "Edukasi" berganti selagi digulir. Sisi depan lebih cepat (pegas lead) daripada sisi belakang (trail), jadi garisnya meregang lalu menyusul. |
+| Dialog naik | `Dialog` | semua dialog | Menunjukkan lapisan baru datang dari bawah dan mendarat (pegas 260/24). Keluarnya lebih cepat. |
 | Fokus QR | Transisi zoom dan bidik di `QrScanner` | langkah 1 scan QR | Menegaskan QR yang sah tertangkap dengan memfokuskan kamera dan bingkai ke posisi QR sesaat sebelum berpindah ke kartu hasil. |
 | Mendarat | `.land` | belum dipakai (dulu penanda denah peta) | Kelasnya masih ada di `app/globals.css` untuk dipakai lagi bila perlu. |
-| Tekan | `active:scale-[0.98]` di tombol | semua tombol | Memberi tahu bahwa klik terdaftar. |
+| Tekan | `.press` dengan `active:scale-*` | semua tombol, label bilah bawah | Memberi tahu bahwa klik atau ketukan terdaftar: mengecil cepat, kembali dengan pegas settle. |
+
+Pegas ditulis sebagai kekakuan/redaman (massa 1): pop 520/16, settle 280/22, lead 620/36, trail 190/19, dialog 260/24. Versi CSS-nya (`--spring-*`, `linear()`) ada di `app/globals.css`. Pakai pegas yang sudah ada, jangan menambah kurva baru.
 
 Aturan:
 - Semua gerak berhenti pada `prefers-reduced-motion`: durasi dan jeda dipangkas jadi nol, `.reveal*` dimatikan, `ScrollLinked` diam lewat CSS (`[data-scroll-linked]`), dan `CountUp` langsung menampilkan nilai akhir. Bilah progres tetap mengikuti gulir karena itu penunjuk posisi, bukan gerak hiasan.

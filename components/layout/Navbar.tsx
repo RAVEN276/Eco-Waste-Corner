@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -62,6 +62,38 @@ function useEdukasiActive(enabled: boolean): boolean {
   return enabled && active;
 }
 
+/** Garis di bawah tautan `aria-current` yang bergeser saat menu aktif berganti (lihat .nav-mark). */
+function ActiveMark({ activeHref }: { activeHref: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const mark = ref.current;
+    const box = mark?.parentElement;
+    if (!mark || !box) return;
+    const place = () => {
+      const link = box.querySelector<HTMLElement>("a[aria-current]");
+      // Lebar 0: navigasi desktop disembunyikan di ponsel.
+      if (!link || link.offsetWidth === 0) {
+        mark.hidden = true;
+        return;
+      }
+      const left = link.offsetLeft;
+      const previous = parseFloat(mark.style.left);
+      if (left !== previous && !mark.hidden) mark.dataset.dir = left > previous ? "right" : "left";
+      mark.style.left = `${left}px`;
+      mark.style.right = `${box.clientWidth - left - link.offsetWidth}px`;
+      mark.hidden = false;
+    };
+    place();
+    // Lebar tautan berubah saat font selesai dimuat atau ukuran layar berganti.
+    const observer = new ResizeObserver(place);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [activeHref]);
+
+  return <span ref={ref} hidden aria-hidden="true" className="nav-mark" />;
+}
+
 function PointsChip({ poin, className }: { poin: number; className?: string }) {
   return (
     <Link
@@ -120,27 +152,30 @@ export function Navbar() {
           </span>
         </SectionLink>
 
-        <ul className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <li key={link.href}>
-                <SectionLink
-                  href={link.href}
-                  aria-current={active ? (link.href === "/#edukasi" ? "location" : "page") : undefined}
-                  className={cn(
-                    "inline-flex min-h-11 items-center border-b-[3px] px-3 text-sm font-bold transition-colors duration-150",
-                    active
-                      ? "border-link text-link"
-                      : "border-transparent hover:border-line has-[[data-pending]]:border-link has-[[data-pending]]:text-link",
-                  )}
-                >
-                  {link.label}
-                </SectionLink>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="relative hidden md:block">
+          <ActiveMark activeHref={NAV_LINKS.find((link) => isActive(link.href))?.href ?? ""} />
+          <ul className="flex items-center gap-1">
+            {NAV_LINKS.map((link) => {
+              const active = isActive(link.href);
+              return (
+                <li key={link.href}>
+                  <SectionLink
+                    href={link.href}
+                    aria-current={active ? (link.href === "/#edukasi" ? "location" : "page") : undefined}
+                    className={cn(
+                      "inline-flex min-h-11 items-center border-b-[3px] px-3 text-sm font-bold transition-colors duration-150",
+                      active
+                        ? "border-link text-link"
+                        : "border-transparent hover:border-line has-[[data-pending]]:border-link has-[[data-pending]]:text-link",
+                    )}
+                  >
+                    {link.label}
+                  </SectionLink>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
 
         <div className="flex items-center gap-2">
           {signedIn ? (

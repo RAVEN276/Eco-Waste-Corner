@@ -151,6 +151,62 @@ body {
 }
 
 /*
+ * Pegas fisik (massa 1, mulai diam) dicuplik jadi linear(). Kekakuan/redaman:
+ * pop 520/16, settle 280/22, lead 620/36, trail 190/19.
+ */
+:root {
+  --spring-pop-time: 643ms;
+  --spring-pop: linear(0, 0.078, 0.263, 0.512, 0.769, 0.995, 1.161, 1.266, 1.306, 1.292, 1.241, 1.167, 1.088, 1.015, 0.96, 0.923, 0.907, 0.908, 0.922, 0.943, 0.968, 0.991, 1.009, 1.022, 1.028, 1.029, 1.025, 1.019, 1.011, 1.004, 0.998, 0.994, 0.992, 0.991, 0.992, 0.994, 1);
+  --spring-settle-time: 507ms;
+  --spring-settle: linear(0, 0.054, 0.185, 0.345, 0.511, 0.663, 0.794, 0.895, 0.968, 1.019, 1.048, 1.061, 1.063, 1.059, 1.05, 1.039, 1.029, 1.019, 1.012, 1.005, 1.001, 0.998, 0.997, 0.996, 1);
+  --spring-lead-time: 289ms;
+  --spring-lead: linear(0, 0.04, 0.136, 0.261, 0.395, 0.525, 0.644, 0.747, 0.831, 0.898, 0.949, 0.986, 1.011, 1.026, 1.034, 1.036, 1.035, 1.032, 1.028, 1.023, 1.018, 1.014, 1.01, 1.007, 1);
+  --spring-trail-time: 509ms;
+  --spring-trail: linear(0, 0.038, 0.132, 0.253, 0.389, 0.521, 0.641, 0.749, 0.837, 0.909, 0.961, 1, 1.026, 1.041, 1.048, 1.05, 1.047, 1.042, 1.036, 1.029, 1.023, 1.017, 1.012, 1.007, 1);
+}
+
+@layer components {
+  /* Tekan cepat, lepas membal. */
+  .press {
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      scale var(--spring-settle-time) var(--spring-settle);
+  }
+
+  .press:active {
+    transition-duration: 150ms, 150ms, 80ms;
+  }
+}
+
+/*
+ * Garis menu aktif. Sisi depan memakai pegas lead dan sisi belakang trail, jadi garisnya meregang
+ * lalu menyusul. Sebelum terpasang (sebelum hidrasi), tautan aktif memakai garis bawahnya sendiri.
+ */
+.nav-mark {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  background: var(--color-link);
+}
+
+.nav-mark[data-dir="right"] {
+  transition:
+    right var(--spring-lead-time) var(--spring-lead),
+    left var(--spring-trail-time) var(--spring-trail);
+}
+
+.nav-mark[data-dir="left"] {
+  transition:
+    left var(--spring-lead-time) var(--spring-lead),
+    right var(--spring-trail-time) var(--spring-trail);
+}
+
+.nav-mark:not([hidden]) ~ ul [aria-current] {
+  border-color: transparent;
+}
+
+/*
  * Barang jatuh ke slot tong lalu hilang di balik tutup (digambar lebih dulu daripada
  * tong, jadi tertutup). Berjalan satu kali; tong bergetar sekali saat barang masuk.
  */
@@ -360,41 +416,34 @@ body {
 }
 
 @keyframes pop {
-  0% {
+  from {
     transform: scale(0);
     opacity: 0;
   }
-  70% {
-    transform: scale(1.25);
-    opacity: 1;
-  }
-  100% {
+  to {
     transform: scale(1);
     opacity: 1;
   }
 }
 
 .pop {
-  animation: pop 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation: pop var(--spring-pop-time) var(--spring-pop) both;
 }
 
 /* Hasil scan ditempel seperti cap: sekali, lalu diam. */
 @keyframes stamp {
-  0% {
+  from {
     transform: scale(1.08) rotate(-1.5deg);
     opacity: 0;
   }
-  60% {
-    opacity: 1;
-  }
-  100% {
+  to {
     transform: scale(1) rotate(0deg);
     opacity: 1;
   }
 }
 
 .stamp {
-  animation: stamp 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: stamp var(--spring-settle-time) var(--spring-settle) both;
 }
 
 /* Sorotan di judul menyapu dari kiri, tepat setelah judul tampil. */

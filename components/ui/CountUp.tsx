@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { animate, useInView, useReducedMotion, type AnimationPlaybackControls } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 /**
  * Angka naik dari 0 setiap kali elemennya masuk layar dari bawah, bukan hanya yang pertama.
@@ -117,7 +118,7 @@ export function CountUp({
   const text = reduce ? value : display;
 
   return (
-    <span ref={ref} className={className}>
+    <span ref={ref} className={cn("tabular-nums", className)}>
       <span className="sr-only">{value}</span>
       <span aria-hidden="true">{text}</span>
     </span>

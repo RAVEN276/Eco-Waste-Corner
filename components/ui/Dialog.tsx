@@ -95,8 +95,8 @@ export function Dialog({ open, onClose, title, children, className }: DialogProp
             tabIndex={-1}
             initial={{ opacity: 0, y: 32 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 32 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
+            exit={{ opacity: 0, y: 32, transition: { duration: 0.18, ease: "easeIn" } }}
+            transition={{ type: "spring", stiffness: 260, damping: 24, opacity: { duration: 0.18 } }}
             className={cn(
               "relative flex max-h-[calc(100dvh-5rem)] w-full flex-col overflow-hidden rounded-t-sheet border-2 border-line bg-surface shadow-2xl sm:max-h-[calc(100dvh-6.5rem)] sm:max-w-lg sm:rounded-sheet",
               className,
